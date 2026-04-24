@@ -230,10 +230,7 @@ export default async function HomePage() {
         .nh-at-col { background: #110e0b; overflow: hidden; }
         .nh-at-col-img { position: relative; height: clamp(180px, 22vw, 260px); overflow: hidden; }
         .nh-at-col-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; filter: sepia(0.20) contrast(1.25); }
-        .nh-at-col-img-overlay {
-          position: absolute; inset: 0;
-          background: linear-gradient(to bottom, transparent 30%, #080503 100%);
-        }
+        .nh-at-col-img-overlay { position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 30%, #080503 100%); }
         .nh-at-col-body { padding: 28px 32px 36px; }
 
         /* ── Banner ── */
@@ -276,8 +273,7 @@ export default async function HomePage() {
           .nh-editorial-grid { grid-template-columns: 1fr; }
           .nh-acervo-trilhas { padding: 40px 24px; }
           .nh-at-grid { grid-template-columns: 1fr; }
-          .nh-at-col-img { height: auto; aspect-ratio: 4/3; }
-          .nh-at-col-img img { object-fit: cover; object-position: center center; }
+          .nh-at-col-img { height: unset; aspect-ratio: 4/3; }
           .nh-at-col-body { padding: 20px 20px 28px; }
           .nh-banner-content { flex-direction: column; text-align: center; padding: 0 24px; }
           .nh-pricing { padding: 40px 24px; }
@@ -787,7 +783,4 @@ export default async function HomePage() {
         </p>
       </section>
 
-      <HermesBot message="Bem-vindo ao QHIETHUS. Explore as transmissões ou navegue pelas categorias para iniciar sua jornada." />
-    </>
-  )
-}
+      <HermesBot message="Bem-vindo ao QHIETHUS. Explore as transmissões ou navegue pelas categorias para iniciar sua jor
