@@ -87,16 +87,24 @@ async function getData() {
     const { count: totalcat } = await supabase
       .from('categories').select('*', { count: 'exact', head: true })
 
-    return { featured: featured as any, editorial: (editorial ?? []) as any[], total: total ?? 0, totalcat: totalcat ?? 0, isSubscriber }
+    // Trilhas publicadas para a home
+    const { data: trails } = await supabase
+      .from('trails')
+      .select('id, title, category, is_free, order_index, trail_transmissoes(count)')
+      .eq('is_published', true)
+      .order('order_index')
+      .limit(4)
+
+    return { featured: featured as any, editorial: (editorial ?? []) as any[], trails: (trails ?? []) as any[], total: total ?? 0, totalcat: totalcat ?? 0, isSubscriber }
   } catch {
-    return { featured: null, editorial: [], total: 43, totalcat: 6, isSubscriber: false }
+    return { featured: null, editorial: [], trails: [], total: 43, totalcat: 6, isSubscriber: false }
   }
 }
 
 // ─── Page ────────────────────────────────────────────────────────────────────
 export default async function HomePage() {
   const [data, labelMap] = await Promise.all([getData(), getCategoryLabelMap()])
-  const { featured, editorial, total, totalcat, isSubscriber } = data
+  const { featured, editorial, trails, total, totalcat, isSubscriber } = data
   const mainCard  = editorial[0] ?? null
   const sideCards = editorial.slice(1, 4)
 
@@ -198,7 +206,7 @@ export default async function HomePage() {
           transition: background .2s;
         }
         .nh-side-card:hover { background: #110e0b; }
-        .nh-side-card-img { position: relative; overflow: hidden; }
+        .nh-side-card-img { position: relative; overflow: hidden; width: 110px; height: 120px;}
         .nh-side-card-img img {
           width: 100%; height: 100%; object-fit: cover;
           filter: sepia(0.5) brightness(0.4) contrast(1.2);
@@ -221,7 +229,7 @@ export default async function HomePage() {
         }
         .nh-at-col { background: #110e0b; overflow: hidden; }
         .nh-at-col-img { position: relative; height: 260px; overflow: hidden; }
-        .nh-at-col-img img { width: 100%; height: 100%; object-fit: cover; filter: sepia(0.55) brightness(0.38) contrast(1.25); }
+        .nh-at-col-img img { width: 100%; height: 100%; object-fit: cover; filter: sepia(0.20) contrast(1.25); }
         .nh-at-col-img-overlay {
           position: absolute; inset: 0;
           background: linear-gradient(to bottom, transparent 30%, #080503 100%);
@@ -286,12 +294,12 @@ export default async function HomePage() {
           </div>
 
           <h1 className="nh-hero-h1">
-            O VÉU<br />JÁ FOI<br />
-            <span style={{ color: '#b02a1e' }}>ERGUIDO.</span>
+            A GRANDE <br />OBRA<br />
+            <span style={{ color: '#b02a1e' }}>COMEÇA AQUI!</span>
           </h1>
 
-          <p style={{ fontFamily: 'var(--font-body)', fontStyle: 'italic', fontSize: 15, color: '#a89880', maxWidth: 440, lineHeight: 1.7, marginBottom: 32 }}>
-            Transmissões sobre hermetismo, gnose, alquimia e kabbalah — para quem busca mais fundo do que o mundo oferece na superfície.
+          <p style={{ fontFamily: 'var(--font-body)', fontSize: 17, color: '#a89880', maxWidth: 440, lineHeight: 1.7, marginBottom: 32 }}>
+            Transmissões sobre hermetismo, gnose, alquimia e kabbalah, para quem busca mais fundo do que o mundo oferece na superfície.
           </p>
 
           <div className="nh-hero-ctas">
@@ -303,8 +311,8 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: '#a89880', letterSpacing: 1 }}>
-            Cancele quando quiser · <strong style={{ color: '#c8960a' }}>{total} transmissões disponíveis agora</strong>
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: '#a89880', letterSpacing: 1 }}>
+            Cancele quando quiser · <span style={{ color: '#c8960a' }}>{total} transmissões disponíveis agora</span>
           </p>
         </div>
 
@@ -312,7 +320,7 @@ export default async function HomePage() {
         <div className="nh-hero-right">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 4, color: '#c8960a', textTransform: 'uppercase' }}>
-              Transmissão exclusiva — assinantes
+              Transmissão exclusiva — para assinantes
             </span>
             <div style={{ flex: 1, height: 1, background: 'rgba(200,150,10,0.3)' }} />
           </div>
@@ -379,7 +387,7 @@ export default async function HomePage() {
               </div>
             ))}
           </div>
-          <p style={{ fontFamily: 'var(--font-mono)', fontSize: 8, textAlign: 'center', opacity: 0.35, marginTop: 10, color: 'var(--cream)' }}>
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: 14, textAlign: 'center', opacity: 0.35, marginTop: 10, color: 'var(--cream)' }}>
             + {Math.max(0, total - 3)} transmissões exclusivas aguardando
           </p>
         </div>
@@ -403,10 +411,10 @@ export default async function HomePage() {
         </div>
         <div className="nh-stat">
           <div className="nh-stat-num">
-            <span style={{ color: '#b02a1e' }}>R$</span>19,99
+            <span style={{ color: 'var(--gold)' }}>R$ 27,90</span>
           </div>
           <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 2, opacity: 0.5, marginTop: 6, textTransform: 'uppercase' }}>
-            Por mês — acesso completo
+            Por mês — Acesso Completo
           </p>
         </div>
       </div>
@@ -415,7 +423,7 @@ export default async function HomePage() {
       <div className="nh-quote">
         <div className="nh-quote-img">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/5/5a/Frontpage_-_Robert_Fludd_-_Utriusque_cosmi_Historia_-_1617-19.png/1920px-Frontpage_-_Robert_Fludd_-_Utriusque_cosmi_Historia_-_1617-19.png" alt="Fludd universo ptolemaico" />
+          <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/e/e0/Alchemical_laboratory_Wellcome_M0005193.jpg/960px-Alchemical_laboratory_Wellcome_M0005193.jpg" />
           <div className="nh-quote-img-overlay" />
         </div>
         <div className="nh-quote-text">
@@ -558,7 +566,7 @@ export default async function HomePage() {
           <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(32px,4vw,40px)', letterSpacing: 3, color: 'var(--cream)', marginBottom: 12 }}>
             ALÉM DAS TRANSMISSÕES
           </h2>
-          <p style={{ fontFamily: 'var(--font-body)', fontStyle: 'italic', fontSize: 14, color: '#a89880', maxWidth: 480, margin: '0 auto' }}>
+          <p style={{ fontFamily: 'var(--font-body)', fontSize: 15, color: '#a89880', maxWidth: 480, margin: '0 auto' }}>
             Acervo de obras e trilhas de iniciação — tudo incluso no plano Iniciado
           </p>
         </div>
@@ -568,30 +576,31 @@ export default async function HomePage() {
           <div className="nh-at-col">
             <div className="nh-at-col-img">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Khunrath_Amphitheatrum_1609.jpg/800px-Khunrath_Amphitheatrum_1609.jpg" alt="Acervo" />
+              <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Khunrath_Amphitheatrum_1609.jpg/800px-Khunrath_Amphitheatrum_1609.jpg" alt="" />
               <div className="nh-at-col-img-overlay" />
             </div>
             <div className="nh-at-col-body">
               <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 3, color: '#c8960a', opacity: 0.7, marginBottom: 8, textTransform: 'uppercase' }}>Acervo · Livros PDF</p>
-              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 28, letterSpacing: 2, color: 'var(--cream)', marginBottom: 12 }}>GRIMÓRIO DIGITAL</h3>
-              <p style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: '#a89880', lineHeight: 1.7, marginBottom: 20 }}>
-                Obras fundamentais do ocultismo em PDF — leia no navegador com progresso salvo.
+              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 28, letterSpacing: 2, color: 'var(--cream)', marginBottom: 16 }}>GRIMÓRIO DIGITAL</h3>
+              <p style={{ fontFamily: 'var(--font-body)', fontStyle: 'italic', fontSize: 14, color: '#a89880', lineHeight: 1.8, marginBottom: 20 }}>
+                Textos que sobreviveram séculos de supressão. Obras que moveram iniciados, alquimistas e magistas — agora reunidas em um único acervo. Leia no navegador, com progresso salvo.
               </p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {[
-                  { title: 'O Kybalion — Três Iniciados', locked: false },
-                  { title: 'Corpus Hermeticum — Hermes Trismegisto', locked: true },
-                  { title: 'A Doutrina Secreta — H. P. Blavatsky', locked: true },
-                  { title: 'Zohar — Shimon bar Yochai', locked: true },
-                ].map((book, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, opacity: book.locked ? 0.35 : 1, filter: book.locked ? 'blur(0.8px)' : 'none' }}>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: book.locked ? '#b02a1e' : '#c8960a' }}>◉</span>
-                    <span style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--cream)' }}>{book.title}</span>
-                    {book.locked && (
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: '#b02a1e', letterSpacing: 2, background: 'rgba(176,42,30,0.1)', padding: '1px 5px', marginLeft: 'auto', whiteSpace: 'nowrap' }}>✦ ASSINANTE</span>
-                    )}
-                  </div>
-                ))}
+              <div style={{ borderTop: '1px solid rgba(200,150,10,0.1)', paddingTop: 20 }}>
+                <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 3, color: '#c8960a', opacity: 0.6, marginBottom: 14, textTransform: 'uppercase' }}>
+                  O acervo aguarda o iniciado ✦
+                </p>
+                {/* Três barras borradas simulando títulos */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {[80, 65, 72].map((w, i) => (
+                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, filter: 'blur(3.5px)', opacity: 0.3, userSelect: 'none', pointerEvents: 'none' }}>
+                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: '#b02a1e' }}>◉</span>
+                      <div style={{ height: 11, borderRadius: 1, background: 'rgba(237,229,216,0.4)', width: `${w}%` }} />
+                    </div>
+                  ))}
+                </div>
+                <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: '#a89880', marginTop: 14, letterSpacing: 1, opacity: 0.5 }}>
+                  Desbloqueie o acervo completo com a assinatura →
+                </p>
               </div>
             </div>
           </div>
@@ -600,7 +609,7 @@ export default async function HomePage() {
           <div className="nh-at-col">
             <div className="nh-at-col-img">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Ripley_scroll_bottom.jpg/800px-Ripley_scroll_bottom.jpg" alt="Trilhas" />
+              <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Ripley_scroll_bottom.jpg/800px-Ripley_scroll_bottom.jpg" alt="" />
               <div className="nh-at-col-img-overlay" />
             </div>
             <div className="nh-at-col-body">
@@ -609,24 +618,45 @@ export default async function HomePage() {
               <p style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: '#a89880', lineHeight: 1.7, marginBottom: 20 }}>
                 Sequências curadas de transmissões para guiar seu estudo do básico ao avançado.
               </p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {[
-                  { num: 'I', title: 'Fundamentos do Hermetismo', count: 7, locked: false },
-                  { num: 'II', title: 'A Grande Obra Alquímica', count: 9, locked: true },
-                  { num: 'III', title: 'Kabbalah e a Árvore da Vida', count: 8, locked: true },
-                  { num: 'IV', title: 'Gnose e os Evangelhos Ocultos', count: 6, locked: true },
-                ].map((trail, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, opacity: trail.locked ? 0.35 : 1, filter: trail.locked ? 'blur(0.8px)' : 'none' }}>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: '#c8960a', width: 20, flexShrink: 0 }}>{trail.num}</span>
-                    <div style={{ flex: 1 }}>
-                      <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--cream)', marginBottom: 2 }}>{trail.title}</p>
-                      <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: '#a89880' }}>{trail.count} transmissões</p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {trails.length > 0 ? trails.map((trail: any, i: number) => {
+                  const count = trail.trail_transmissoes?.[0]?.count ?? 0
+                  const isLocked = !trail.is_free
+                  const numerals = ['I','II','III','IV','V','VI','VII','VIII']
+                  return (
+                    <div key={trail.id}
+                      style={{
+                        display: 'flex', alignItems: 'center', gap: 12,
+                        ...(isLocked ? {
+                          opacity: 0.25,
+                          filter: 'blur(3px)',
+                          userSelect: 'none',
+                          pointerEvents: 'none',
+                        } : {}),
+                      }}
+                    >
+                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: '#c8960a', width: 22, flexShrink: 0 }}>
+                        {numerals[i] ?? String(i + 1)}
+                      </span>
+                      <div style={{ flex: 1 }}>
+                        <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--cream)', marginBottom: 2, lineHeight: 1.3 }}>{trail.title}</p>
+                        <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: '#a89880' }}>{count} transmissões</p>
+                      </div>
+                      <span style={{
+                        fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: 2,
+                        padding: '2px 7px', whiteSpace: 'nowrap',
+                        color: isLocked ? '#b02a1e' : '#c8960a',
+                        background: isLocked ? 'rgba(176,42,30,0.12)' : 'rgba(200,150,10,0.12)',
+                      }}>
+                        {isLocked ? '✦ ASSINANTE' : '◉ LIVRE'}
+                      </span>
                     </div>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: 2, padding: '2px 6px', whiteSpace: 'nowrap', color: trail.locked ? '#b02a1e' : '#c8960a', background: trail.locked ? 'rgba(176,42,30,0.1)' : 'rgba(200,150,10,0.1)' }}>
-                      {trail.locked ? '✦ ASSINANTE' : '◉ LIVRE'}
-                    </span>
-                  </div>
-                ))}
+                  )
+                }) : (
+                  <p style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: '#a89880', opacity: 0.5 }}>
+                    Trilhas em breve…
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -634,7 +664,7 @@ export default async function HomePage() {
 
         <div style={{ textAlign: 'center', marginTop: 32 }}>
           <p style={{ fontFamily: 'var(--font-mono)', fontSize: 10, opacity: 0.45, marginBottom: 20 }}>
-            Tudo isso incluso na assinatura — sem custo adicional
+            Tudo isso incluso na assinatura, sem custo adicional
           </p>
           <Link href="/membros" className="nh-btn-primary">
             Assinar por R$27,90/mês →
@@ -677,8 +707,8 @@ export default async function HomePage() {
           <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(36px,5vw,46px)', letterSpacing: 3, color: 'var(--cream)', marginBottom: 12 }}>
             ESCOLHA SEU CAMINHO
           </h2>
-          <p style={{ fontFamily: 'var(--font-body)', fontStyle: 'italic', fontSize: 14, color: '#a89880' }}>
-            Dois níveis de acesso — do iniciado ao adepto.
+          <p style={{ fontFamily: 'var(--font-body)', fontStyle: 'italic', fontSize: 15, color: '#a89880' }}>
+            Dois níveis de acesso, do iniciado ao adepto.
           </p>
         </div>
 
@@ -749,7 +779,7 @@ export default async function HomePage() {
           </div>
         </div>
 
-        <p style={{ textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 9, opacity: 0.3, marginTop: 24 }}>
+        <p style={{ textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 12, opacity: 0.2, marginTop: 24 }}>
           Cancele a qualquer momento · Pagamento via cartão ou Pix
         </p>
       </section>
@@ -758,3 +788,4 @@ export default async function HomePage() {
     </>
   )
 }
+    
