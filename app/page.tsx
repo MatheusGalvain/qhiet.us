@@ -229,7 +229,7 @@ export default async function HomePage() {
         }
         .nh-at-col { background: #110e0b; overflow: hidden; }
         .nh-at-col-img { position: relative; height: clamp(180px, 22vw, 260px); overflow: hidden; }
-        .nh-at-col-img img { width: 100%; height: 100%; object-fit: cover; object-position: center top; filter: sepia(0.20) contrast(1.25); }
+        .nh-at-col-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; filter: sepia(0.20) contrast(1.25); }
         .nh-at-col-img-overlay {
           position: absolute; inset: 0;
           background: linear-gradient(to bottom, transparent 30%, #080503 100%);
