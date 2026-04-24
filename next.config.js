@@ -41,6 +41,12 @@ const ContentSecurityPolicy = [
 ].join('; ')
 
 const nextConfig = {
+  images: {
+    remotePatterns: [
+      { protocol: 'https', hostname: 'upload.wikimedia.org' },
+      { protocol: 'https', hostname: 'pub-0114b265e71c4ebe909be1f7718e6e70.r2.dev' },
+    ],
+  },
   async headers() {
     return [
       {

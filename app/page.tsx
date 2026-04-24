@@ -1,36 +1,37 @@
-import Hero from '@/components/home/Hero'
-import HermesBot from '@/components/layout/HermesBot'
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
-import type { Transmissao } from '@/types'
-import { padNumber, formatDatePT } from '@/lib/utils'
-import { getCategoryLabelMap, resolveCategoryLabel, resolveCategorySymbol } from '@/lib/getCategoryLabelMap'
-import type { CategoryLabelMap } from '@/lib/getCategoryLabelMap'
 import { canAccessAny, resolvePlans } from '@/lib/plans'
+import { getCategoryLabelMap, resolveCategoryLabel } from '@/lib/getCategoryLabelMap'
+import type { CategoryLabelMap } from '@/lib/getCategoryLabelMap'
+import Link from 'next/link'
+import { formatDatePT } from '@/lib/utils'
+import HermesBot from '@/components/layout/HermesBot'
 
 export const revalidate = 0
 
-function daysUntil(dateStr: string | null | undefined): number | null {
-  if (!dateStr) return null
-  const target = new Date(dateStr)
-  if (isNaN(target.getTime())) return null
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  target.setHours(0, 0, 0, 0)
-  const diff = Math.ceil((target.getTime() - today.getTime()) / 86_400_000)
-  return diff
+// ─── Imagens por categoria (fallback) ───────────────────────────────────────
+const CAT_IMAGES: Record<string, string> = {
+  hermetismo:  'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4f/Atalanta_fugiens_emblem_1.jpg/800px-Atalanta_fugiens_emblem_1.jpg',
+  alquimia:    'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/Fludd_ptolemaic_universe.png/800px-Fludd_ptolemaic_universe.png',
+  gnosticismo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Khunrath_Amphitheatrum_1609.jpg/800px-Khunrath_Amphitheatrum_1609.jpg',
+  kabbalah:    'https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Ripley_scroll_bottom.jpg/800px-Ripley_scroll_bottom.jpg',
+  qabalah:     'https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Ripley_scroll_bottom.jpg/800px-Ripley_scroll_bottom.jpg',
+}
+const DEFAULT_IMG = CAT_IMAGES.hermetismo
+
+function getImg(categories: string[], imageUrl?: string | null): string {
+  if (imageUrl) return imageUrl
+  for (const c of categories) {
+    const k = c.toLowerCase().trim()
+    if (CAT_IMAGES[k]) return CAT_IMAGES[k]
+  }
+  return DEFAULT_IMG
 }
 
-const month = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
-const currentDate = new Date();
-const currentMonthIndex = currentDate.getMonth() + 1;
-const currentMonthName = currentDate.toLocaleString('pt-BR', { month: 'long' });
-
+// ─── Data ────────────────────────────────────────────────────────────────────
 async function getData() {
   try {
     const supabase = await createClient()
 
-    // Check if current user is a subscriber (iniciado/adepto)
     let isSubscriber = false
     const { data: { user } } = await supabase.auth.getUser()
     if (user) {
@@ -40,410 +41,695 @@ async function getData() {
       isSubscriber = canAccessAny(activePlans, 'transmissoes_exclusivas')
     }
 
-    // Featured: most recent locked transmissão (never fetch content on list/home pages)
+    // Card do Hero: transmissão exclusiva mais recente
     const { data: featured } = await supabase
       .from('transmissoes')
-      .select('id, slug, number, title, excerpt, categories, access, read_time_minutes, published_at, xp_reward, status')
-      .eq('access', 'locked')
+      .select('id, slug, title, excerpt, categories, access, read_time_minutes, published_at, image_url')
+      .eq('access', 'locked').eq('status', 'published')
+      .order('published_at', { ascending: false })
+      .limit(1).single()
+
+    // Editorial: 4 transmissões mais recentes publicadas
+    const { data: editorial } = await supabase
+      .from('transmissoes')
+      .select('id, slug, number, title, excerpt, categories, access, read_time_minutes, published_at, image_url')
       .eq('status', 'published')
       .order('published_at', { ascending: false })
-      .limit(1)
-      .single()
+      .limit(4)
 
-    // Grid: 3 most recent free transmissões (never fetch content for list views)
-    const { data: grid } = await supabase
-      .from('transmissoes')
-      .select('id, slug, number, title, excerpt, categories, access, read_time_minutes, published_at, xp_reward, status')
-      .eq('access', 'free')
-      .eq('status', 'published')
-      .order('published_at', { ascending: false })
-      .limit(3)
+    const { count: total } = await supabase
+      .from('transmissoes').select('*', { count: 'exact', head: true }).eq('status', 'published')
+    const { count: totalcat } = await supabase
+      .from('categories').select('*', { count: 'exact', head: true })
 
-    // Counts
-    const { count: totalCount } = await supabase.from('transmissoes').select('*', { count: 'exact', head: true })
-
-    // Counts
-    const { count: totalCategories } = await supabase.from('categories').select('*', { count: 'exact', head: true })
-
-    // Countdown: next draft transmissão with a scheduled published_at in the future
-    const now = new Date().toISOString()
-    const { data: nextDraft } = await supabase
-      .from('transmissoes')
-      .select('published_at')
-      .eq('status', 'draft')
-      .not('published_at', 'is', null)
-      .gt('published_at', now)
-      .order('published_at', { ascending: true })
-      .limit(1)
-      .single()
-
-    const nextPostDays = daysUntil(nextDraft?.published_at)
-
-    return {
-      featured: featured as Transmissao | null,
-      grid: (grid ?? []) as Transmissao[],
-      total: totalCount ?? 0,
-      totalcat: totalCategories ?? 0,
-      nextPostDays,
-      isSubscriber,
-    }
+    return { featured: featured as any, editorial: (editorial ?? []) as any[], total: total ?? 0, totalcat: totalcat ?? 0, isSubscriber }
   } catch {
-    return { featured: null, grid: [], total: 1, totalcat: 1, nextPostDays: 7, isSubscriber: false }
+    return { featured: null, editorial: [], total: 43, totalcat: 6, isSubscriber: false }
   }
 }
 
+// ─── Page ────────────────────────────────────────────────────────────────────
 export default async function HomePage() {
-  const [{ featured, grid, total, totalcat, nextPostDays, isSubscriber }, labelMap] = await Promise.all([getData(), getCategoryLabelMap()])
+  const [data, labelMap] = await Promise.all([getData(), getCategoryLabelMap()])
+  const { featured, editorial, total, totalcat, isSubscriber } = data
+  const mainCard  = editorial[0] ?? null
+  const sideCards = editorial.slice(1, 4)
 
   return (
     <>
-      <Hero totalTransmissoes={total} totalCategorias={totalcat}/>
+      <style>{`
+        /* ── Reset padrão de links ── */
+        .nh-link { text-decoration: none; color: inherit; }
 
-      {/* SECTION DIVIDER */}
-      <div className="section-div">
-        <div className="sdiv-line" />
-        <span className="sdiv-sym">✦</span>
-        <span className="sdiv-text">Portal Oculto · {total} Transmissões</span>
-        <span className="sdiv-sym">✦</span>
-        <div className="sdiv-line" />
+        /* ── Hero ── */
+        .nh-hero {
+          min-height: 92vh; background: #080503;
+          display: grid; grid-template-columns: 1fr 1fr;
+          padding: 80px 56px; align-items: center; gap: 48px;
+        }
+        .nh-hero-h1 {
+          font-family: var(--font-display); font-size: clamp(56px,7vw,96px);
+          line-height: 0.9; letter-spacing: 2px; color: var(--cream); margin-bottom: 24px;
+        }
+        .nh-hero-ctas { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+        .nh-btn-primary {
+          background: #c8960a; color: #fff; padding: 16px 32px;
+          font-family: var(--font-mono); font-size: 11px; letter-spacing: 3px;
+          text-transform: uppercase; text-decoration: none; display: inline-block;
+          transition: background .2s;
+        }
+        .nh-btn-primary:hover { background: #9a7008; }
+        .nh-btn-secondary {
+          background: transparent; color: var(--cream);
+          padding: 16px 28px; border: 1px solid rgba(237,229,216,0.2);
+          font-family: var(--font-mono); font-size: 11px; letter-spacing: 3px;
+          text-transform: uppercase; text-decoration: none; display: inline-block;
+          transition: border-color .2s;
+        }
+        .nh-btn-secondary:hover { border-color: rgba(237,229,216,0.5); }
+
+        /* ── Hero card ── */
+        .nh-hero-card {
+          background: #110e0b; border: 1px solid rgba(200,150,10,0.2);
+          overflow: hidden; display: block; text-decoration: none; color: inherit;
+          transition: border-color .2s;
+        }
+        .nh-hero-card:hover { border-color: rgba(200,150,10,0.5); }
+        .nh-hero-card-bar { height: 2px; background: linear-gradient(90deg, #b02a1e, #c8960a); }
+        .nh-hero-card-img { position: relative; height: 240px; overflow: hidden; }
+        .nh-hero-card-img img { width: 100%; height: 100%; object-fit: cover; filter: sepia(0.5) brightness(0.45) contrast(1.2); }
+        .nh-hero-card-img-overlay {
+          position: absolute; inset: 0;
+          background: linear-gradient(to bottom, transparent 40%, #110e0b 100%);
+        }
+        .nh-hero-card-body { padding: 16px 20px 20px; }
+
+        /* ── Stats bar ── */
+        .nh-stats {
+          display: grid; grid-template-columns: repeat(3,1fr);
+          border-bottom: 1px solid rgba(200,150,10,0.1);
+          border-top: 1px solid rgba(200,150,10,0.1);
+        }
+        .nh-stat { padding: 32px 40px; border-right: 1px solid rgba(200,150,10,0.1); }
+        .nh-stat:last-child { border-right: none; }
+        .nh-stat-num { font-family: var(--font-display); font-size: clamp(32px,4vw,42px); color: var(--cream); }
+
+        /* ── Quote ── */
+        .nh-quote { display: grid; grid-template-columns: 1fr 1fr; }
+        .nh-quote-img { height: 320px; position: relative; overflow: hidden; }
+        .nh-quote-img img { width: 100%; height: 100%; object-fit: cover; filter: sepia(0.6) brightness(0.35) contrast(1.3); }
+        .nh-quote-img-overlay {
+          position: absolute; inset: 0;
+          background: linear-gradient(90deg, rgba(8,5,3,0) 0%, rgba(8,5,3,0.7) 100%);
+        }
+        .nh-quote-text {
+          padding: 56px; border-left: 1px solid rgba(200,150,10,0.1);
+          display: flex; flex-direction: column; justify-content: center;
+        }
+
+        /* ── Editorial ── */
+        .nh-editorial { padding: 64px 56px; }
+        .nh-editorial-grid {
+          display: grid; grid-template-columns: 1.1fr 1fr;
+          gap: 1px; background: rgba(200,150,10,0.1);
+        }
+        .nh-main-card { background: #080503; overflow: hidden; }
+        .nh-main-card-img { position: relative; height: 280px; overflow: hidden; }
+        .nh-main-card-img img {
+          width: 100%; height: 100%; object-fit: cover;
+          filter: sepia(0.5) brightness(0.42) contrast(1.2);
+          transition: transform .4s;
+        }
+        .nh-main-card:hover .nh-main-card-img img { transform: scale(1.04); }
+        .nh-main-card-img-overlay {
+          position: absolute; inset: 0;
+          background: linear-gradient(to bottom, transparent 50%, #110e0b 100%);
+        }
+        .nh-main-card-body { padding: 28px; }
+        .nh-side-cards { background: #080503; display: flex; flex-direction: column; gap: 1px; }
+        .nh-side-card {
+          display: grid; grid-template-columns: 110px 1fr;
+          background: #0a0704; text-decoration: none; color: inherit;
+          transition: background .2s;
+        }
+        .nh-side-card:hover { background: #110e0b; }
+        .nh-side-card-img { position: relative; overflow: hidden; }
+        .nh-side-card-img img {
+          width: 100%; height: 100%; object-fit: cover;
+          filter: sepia(0.5) brightness(0.4) contrast(1.2);
+        }
+        .nh-side-card-img-overlay {
+          position: absolute; inset: 0;
+          background: linear-gradient(90deg, transparent 50%, #110e0b 100%);
+        }
+        .nh-side-card-body { padding: 16px; display: flex; flex-direction: column; justify-content: space-between; }
+
+        /* ── Acervo + Trilhas ── */
+        .nh-acervo-trilhas {
+          background: #110e0b; padding: 64px 56px;
+          border-top: 1px solid rgba(200,150,10,0.1);
+          border-bottom: 1px solid rgba(200,150,10,0.1);
+        }
+        .nh-at-grid {
+          display: grid; grid-template-columns: 1fr 1fr;
+          gap: 1px; background: rgba(200,150,10,0.12); margin-top: 40px;
+        }
+        .nh-at-col { background: #110e0b; overflow: hidden; }
+        .nh-at-col-img { position: relative; height: 260px; overflow: hidden; }
+        .nh-at-col-img img { width: 100%; height: 100%; object-fit: cover; filter: sepia(0.55) brightness(0.38) contrast(1.25); }
+        .nh-at-col-img-overlay {
+          position: absolute; inset: 0;
+          background: linear-gradient(to bottom, transparent 30%, #080503 100%);
+        }
+        .nh-at-col-body { padding: 28px 32px 36px; }
+
+        /* ── Banner ── */
+        .nh-banner {
+          height: 260px; position: relative; overflow: hidden;
+          display: flex; align-items: center;
+        }
+        .nh-banner-img { position: absolute; inset: 0; }
+        .nh-banner-img img { width: 100%; height: 100%; object-fit: cover; filter: sepia(0.6) brightness(0.3) contrast(1.25); }
+        .nh-banner-overlay {
+          position: absolute; inset: 0;
+          background: linear-gradient(90deg, rgba(8,5,3,0.92) 0%, rgba(8,5,3,0.4) 60%, rgba(8,5,3,0.85) 100%);
+        }
+        .nh-banner-content {
+          position: relative; width: 100%; padding: 0 56px;
+          display: flex; align-items: center; justify-content: space-between; gap: 32px;
+        }
+
+        /* ── Pricing ── */
+        .nh-pricing { background: #110e0b; padding: 64px 56px; }
+        .nh-pricing-grid {
+          display: grid; grid-template-columns: 1fr 1fr;
+          gap: 1px; background: rgba(200,150,10,0.1);
+          max-width: 700px; margin: 40px auto 0;
+        }
+        .nh-plan { background: #080503; padding: 36px 32px; }
+        .nh-plan-featured { background: #1a1410; position: relative; border: 1.5px solid #c8960a; }
+
+        /* ── Mobile ── */
+        @media (max-width: 768px) {
+          .nh-hero { grid-template-columns: 1fr; padding: 48px 24px; min-height: auto; }
+          .nh-hero-right { display: none; }
+          .nh-stats { grid-template-columns: 1fr; }
+          .nh-stat { border-right: none; border-bottom: 1px solid rgba(200,150,10,0.1); padding: 24px; }
+          .nh-stat:last-child { border-bottom: none; }
+          .nh-quote { grid-template-columns: 1fr; }
+          .nh-quote-img { display: none; }
+          .nh-quote-text { padding: 32px 24px; border-left: none; border-top: 1px solid rgba(200,150,10,0.1); }
+          .nh-editorial { padding: 40px 24px; }
+          .nh-editorial-grid { grid-template-columns: 1fr; }
+          .nh-acervo-trilhas { padding: 40px 24px; }
+          .nh-at-grid { grid-template-columns: 1fr; }
+          .nh-banner-content { flex-direction: column; text-align: center; padding: 0 24px; }
+          .nh-pricing { padding: 40px 24px; }
+          .nh-pricing-grid { grid-template-columns: 1fr; max-width: 100%; }
+        }
+      `}</style>
+
+      {/* ═══ 1. HERO ═══ */}
+      <section className="nh-hero">
+        {/* Coluna esquerda */}
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
+            <div style={{ width: 32, height: 1, background: '#c8960a', flexShrink: 0 }} />
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 5, color: '#c8960a', textTransform: 'uppercase' }}>
+              Portal de Conhecimento Oculto
+            </span>
+          </div>
+
+          <h1 className="nh-hero-h1">
+            O VÉU<br />JÁ FOI<br />
+            <span style={{ color: '#b02a1e' }}>ERGUIDO.</span>
+          </h1>
+
+          <p style={{ fontFamily: 'var(--font-body)', fontStyle: 'italic', fontSize: 15, color: '#a89880', maxWidth: 440, lineHeight: 1.7, marginBottom: 32 }}>
+            Transmissões sobre hermetismo, gnose, alquimia e kabbalah — para quem busca mais fundo do que o mundo oferece na superfície.
+          </p>
+
+          <div className="nh-hero-ctas">
+            <Link href="/membros" className="nh-btn-primary">
+              Assinar por R$19,99/mês
+            </Link>
+            <Link href="/transmissoes" className="nh-btn-secondary">
+              Ler grátis primeiro →
+            </Link>
+          </div>
+
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: '#a89880', letterSpacing: 1 }}>
+            Cancele quando quiser · <strong style={{ color: '#c8960a' }}>{total} transmissões disponíveis agora</strong>
+          </p>
+        </div>
+
+        {/* Coluna direita */}
+        <div className="nh-hero-right">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 4, color: '#c8960a', textTransform: 'uppercase' }}>
+              Transmissão exclusiva — assinantes
+            </span>
+            <div style={{ flex: 1, height: 1, background: 'rgba(200,150,10,0.3)' }} />
+          </div>
+
+          {/* Card exclusivo */}
+          {featured ? (
+            <Link href={`/artigo/${featured.slug}`} className="nh-hero-card" style={{ display: 'block' }}>
+              <div className="nh-hero-card-bar" />
+              <div className="nh-hero-card-img">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={getImg(featured.categories ?? [], featured.image_url)} alt={featured.title} />
+                <div className="nh-hero-card-img-overlay" />
+              </div>
+              <div className="nh-hero-card-body">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: 3, color: '#b02a1e', textTransform: 'uppercase', background: 'rgba(176,42,30,0.1)', padding: '3px 8px', border: '1px solid rgba(176,42,30,0.3)' }}>
+                    ✦ EXCLUSIVO — ASSINANTES
+                  </span>
+                </div>
+                <p style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: '#c8960a', letterSpacing: 2, marginBottom: 8, textTransform: 'uppercase' }}>
+                  {featured.categories?.[0] ?? 'Hermetismo'}
+                </p>
+                <h3 style={{ fontFamily: 'var(--font-body)', fontSize: 16, color: 'var(--cream)', lineHeight: 1.4, marginBottom: 16 }}>
+                  {featured.title}
+                </h3>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: '#a89880', letterSpacing: 1 }}>
+                    {formatDatePT(featured.published_at).toUpperCase()} · {featured.read_time_minutes} min
+                  </span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: '#c8960a', letterSpacing: 2 }}>
+                    Desbloquear →
+                  </span>
+                </div>
+              </div>
+            </Link>
+          ) : (
+            <div className="nh-hero-card">
+              <div className="nh-hero-card-bar" />
+              <div className="nh-hero-card-img">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={DEFAULT_IMG} alt="Transmissão exclusiva" />
+                <div className="nh-hero-card-img-overlay" />
+              </div>
+              <div className="nh-hero-card-body">
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: 3, color: '#b02a1e', textTransform: 'uppercase' }}>✦ EXCLUSIVO — ASSINANTES</span>
+                <p style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: '#c8960a', letterSpacing: 2, margin: '8px 0', textTransform: 'uppercase' }}>☿ Hermetismo</p>
+                <h3 style={{ fontFamily: 'var(--font-body)', fontSize: 16, color: 'var(--cream)', lineHeight: 1.4, marginBottom: 16 }}>
+                  A Corrente Invisível: Hermetismo e Ocultismo como Faces de Uma Única Tradição Sagrada
+                </h3>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: '#a89880' }}>13 ABR 2026 · 6 min</span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: '#c8960a' }}>Desbloquear →</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Ghost cards */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 1, marginTop: 1 }}>
+            {[0, 1].map(i => (
+              <div key={i} style={{ background: '#110e0b', border: '1px solid rgba(200,150,10,0.1)', padding: '14px 16px', filter: 'blur(1.5px)', opacity: 0.28, pointerEvents: 'none', userSelect: 'none' }}>
+                <div style={{ height: 9, background: 'rgba(200,150,10,0.2)', width: i === 0 ? '55%' : '70%', marginBottom: 8, borderRadius: 1 }} />
+                <div style={{ height: 7, background: 'rgba(200,150,10,0.1)', width: '85%', borderRadius: 1 }} />
+              </div>
+            ))}
+          </div>
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: 8, textAlign: 'center', opacity: 0.35, marginTop: 10, color: 'var(--cream)' }}>
+            + {Math.max(0, total - 3)} transmissões exclusivas aguardando
+          </p>
+        </div>
+      </section>
+
+      {/* ═══ 2. STATS BAR ═══ */}
+      <div className="nh-stats">
+        <div className="nh-stat">
+          <div className="nh-stat-num">
+            {total}<span style={{ color: '#c8960a' }}>✦</span>
+          </div>
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 2, opacity: 0.5, marginTop: 6, textTransform: 'uppercase' }}>
+            Transmissões no portal
+          </p>
+        </div>
+        <div className="nh-stat">
+          <div className="nh-stat-num">{totalcat}</div>
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 2, opacity: 0.5, marginTop: 6, textTransform: 'uppercase' }}>
+            Categorias de estudo
+          </p>
+        </div>
+        <div className="nh-stat">
+          <div className="nh-stat-num">
+            <span style={{ color: '#b02a1e' }}>R$</span>19,99
+          </div>
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 2, opacity: 0.5, marginTop: 6, textTransform: 'uppercase' }}>
+            Por mês — acesso completo
+          </p>
+        </div>
       </div>
 
-      {/* QUOTE SECTION */}
-      <section className="quote-section">
-        <div className="qs-left hidden lg:flex">
-          <div className="qs-text">
-            "Não busques a verdade fora de ti. O que procuras no mundo já habita, em silêncio, dentro de tua própria sombra."
-          </div>
-          <div className="qs-cite">— Evangelhos Gnósticos · Nag Hammadi · Séc. II</div>
+      {/* ═══ 3. QUOTE + GRAVURA ═══ */}
+      <div className="nh-quote">
+        <div className="nh-quote-img">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/Fludd_ptolemaic_universe.png/800px-Fludd_ptolemaic_universe.png" alt="Fludd universo ptolemaico" />
+          <div className="nh-quote-img-overlay" />
         </div>
-        <div className="qs-right">
-          <div className="qs-tag">Sobre o Portal</div>
-          <div className="qs-context">
-            O QHIETHUS não é um repositório de curiosidades. É um caminho.<br /><br />
-            Cada texto foi selecionado para conduzir o leitor um passo mais fundo — da superfície da tradição até o núcleo vivo do mistério que ela carrega.
+        <div className="nh-quote-text">
+          <p style={{ fontFamily: 'var(--font-display)', fontSize: 10, letterSpacing: 4, color: '#c8960a', opacity: 0.5, marginBottom: 24 }}>✦ · · · ✦</p>
+          <blockquote style={{ fontFamily: 'var(--font-body)', fontStyle: 'italic', fontSize: 'clamp(16px,2vw,22px)', color: 'var(--cream)', lineHeight: 1.5, margin: 0, marginBottom: 20 }}>
+            "Conhece a ti mesmo e conhecerás o universo e os deuses."
+          </blockquote>
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 3, opacity: 0.4, textTransform: 'uppercase' }}>
+            Inscrição no Templo de Delfos
+          </p>
+          <p style={{ fontFamily: 'var(--font-display)', fontSize: 10, letterSpacing: 4, color: '#c8960a', opacity: 0.5, marginTop: 24 }}>✦ · · · ✦</p>
+        </div>
+      </div>
+
+      {/* ═══ 4. TRANSMISSÕES EDITORIAL ═══ */}
+      <section className="nh-editorial">
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 24 }}>
+          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(28px,3vw,34px)', letterSpacing: 3, color: 'var(--cream)' }}>
+            Transmissões
+          </h2>
+          <Link href="/transmissoes" style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: 2, color: '#c8960a', textDecoration: 'none' }}>
+            Ver todas as {total} →
+          </Link>
+        </div>
+
+        <div className="nh-editorial-grid">
+          {/* Card principal */}
+          {mainCard ? (
+            <Link href={`/artigo/${mainCard.slug}`} className="nh-main-card nh-link">
+              <div className="nh-main-card-img">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={getImg(mainCard.categories ?? [], mainCard.image_url)} alt={mainCard.title} />
+                <div className="nh-main-card-img-overlay" />
+              </div>
+              <div className="nh-main-card-body">
+                <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: '#c8960a', letterSpacing: 2, marginBottom: 12, textTransform: 'uppercase' }}>
+                  {mainCard.access === 'free' ? '◉ LEITURA LIVRE' : '✦ EXCLUSIVO'} · {mainCard.categories?.[0] ?? ''}
+                </p>
+                <h3 style={{ fontFamily: 'var(--font-body)', fontSize: 'clamp(17px,1.6vw,21px)', color: 'var(--cream)', lineHeight: 1.35, marginBottom: 12 }}>
+                  {mainCard.title}
+                </h3>
+                {mainCard.excerpt && (
+                  <p style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--cream)', opacity: 0.65, lineHeight: 1.6, marginBottom: 20 }}>
+                    {mainCard.excerpt}
+                  </p>
+                )}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: '#a89880' }}>
+                    {formatDatePT(mainCard.published_at).toUpperCase()} · {mainCard.read_time_minutes} min
+                  </span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: '#c8960a', letterSpacing: 2 }}>
+                    Ler agora →
+                  </span>
+                </div>
+              </div>
+            </Link>
+          ) : (
+            <div className="nh-main-card">
+              <div className="nh-main-card-img">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={CAT_IMAGES.alquimia} alt="" />
+                <div className="nh-main-card-img-overlay" />
+              </div>
+              <div className="nh-main-card-body">
+                <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: '#c8960a', letterSpacing: 2, marginBottom: 12, textTransform: 'uppercase' }}>◉ LEITURA LIVRE · ☽ Alquimia</p>
+                <h3 style={{ fontFamily: 'var(--font-body)', fontSize: 21, color: 'var(--cream)', lineHeight: 1.35 }}>
+                  O Nigredo e a Grande Obra: Os Dois Mapas que Todo Alquimista Precisa Conhecer
+                </h3>
+              </div>
+            </div>
+          )}
+
+          {/* 3 cards menores */}
+          <div className="nh-side-cards">
+            {sideCards.length > 0 ? sideCards.map((t: any, idx: number) => {
+              const isLocked = t.access === 'locked'
+              const isLastBlurred = isLocked && idx === 2
+              return (
+                <Link
+                  key={t.id}
+                  href={`/artigo/${t.slug}`}
+                  className="nh-side-card nh-link"
+                  style={isLastBlurred ? { opacity: 0.4, filter: 'blur(0.6px)', pointerEvents: 'none' } : undefined}
+                >
+                  <div className="nh-side-card-img">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={getImg(t.categories ?? [], t.image_url)} alt={t.title} />
+                    <div className="nh-side-card-img-overlay" />
+                  </div>
+                  <div className="nh-side-card-body">
+                    <p style={{ fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: 2, color: isLocked ? '#b02a1e' : '#c8960a', textTransform: 'uppercase', marginBottom: 6 }}>
+                      {isLocked ? '✦ EXCLUSIVO' : '◉ LIVRE'} · {t.categories?.[0] ?? ''}
+                    </p>
+                    <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--cream)', lineHeight: 1.4 }}>
+                      {t.title}
+                    </p>
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8 }}>
+                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: isLocked ? '#b02a1e' : '#c8960a', letterSpacing: 2, background: isLocked ? 'rgba(176,42,30,0.1)' : 'rgba(200,150,10,0.1)', padding: '2px 6px' }}>
+                        {isLocked ? '✦ EXCLUSIVO' : '◉ LIVRE'}
+                      </span>
+                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: '#a89880' }}>{t.read_time_minutes} min</span>
+                    </div>
+                  </div>
+                </Link>
+              )
+            }) : (
+              /* Fallback cards */
+              [
+                { cat: '◉ LIVRE · ☽ Alquimia', title: 'Mercúrio, Enxofre e Sal: A Trindade Alquímica que Explica Tudo', locked: false, mins: 10, img: CAT_IMAGES.alquimia },
+                { cat: '◉ LIVRE · ☿ Hermetismo', title: 'O Princípio do Ritmo: Por Que Tudo Oscila e Como o Iniciado Aprende a Não Ser Arrastado', locked: false, mins: 9, img: CAT_IMAGES.hermetismo },
+                { cat: '✦ EXCLUSIVO · ⊕ Gnosticismo', title: 'O Evangelho de Tomé e os Ensinamentos Secretos de Jesus', locked: true, mins: 8, img: CAT_IMAGES.gnosticismo },
+              ].map((c, i) => (
+                <div key={i} className="nh-side-card" style={c.locked ? { opacity: 0.4, filter: 'blur(0.6px)', pointerEvents: 'none' } : undefined}>
+                  <div className="nh-side-card-img">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={c.img} alt="" />
+                    <div className="nh-side-card-img-overlay" />
+                  </div>
+                  <div className="nh-side-card-body">
+                    <p style={{ fontFamily: 'var(--font-mono)', fontSize: 8, letterSpacing: 2, color: c.locked ? '#b02a1e' : '#c8960a', textTransform: 'uppercase', marginBottom: 6 }}>{c.cat}</p>
+                    <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--cream)', lineHeight: 1.4 }}>{c.title}</p>
+                    <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: c.locked ? '#b02a1e' : '#c8960a', padding: '2px 6px', background: c.locked ? 'rgba(176,42,30,0.1)' : 'rgba(200,150,10,0.1)' }}>
+                        {c.locked ? '✦ EXCLUSIVO' : '◉ LIVRE'}
+                      </span>
+                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: '#a89880' }}>{c.mins} min</span>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </section>
 
-      {/* POSTS SECTION */}
-      <section className="posts-section">
-        {/* Header */}
-        <div className="posts-header">
-          <h2 className="posts-label">TRANSMISSÕES</h2>
-          <span className="posts-count">[ {total} textos ]</span>
+      {/* ═══ 5. ACERVO + TRILHAS ═══ */}
+      <section className="nh-acervo-trilhas">
+        <div style={{ textAlign: 'center', marginBottom: 8 }}>
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 4, color: '#c8960a', textTransform: 'uppercase', marginBottom: 12 }}>✦ Incluso na assinatura</p>
+          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(32px,4vw,40px)', letterSpacing: 3, color: 'var(--cream)', marginBottom: 12 }}>
+            ALÉM DAS TRANSMISSÕES
+          </h2>
+          <p style={{ fontFamily: 'var(--font-body)', fontStyle: 'italic', fontSize: 14, color: '#a89880', maxWidth: 480, margin: '0 auto' }}>
+            Acervo de obras e trilhas de iniciação — tudo incluso no plano Iniciado
+          </p>
         </div>
 
-        {/* Featured article */}
-        {featured ? (
-          <FeaturedArticle transmissao={featured} nextPostDays={nextPostDays} labelMap={labelMap} isSubscriber={isSubscriber} />
-        ) : (
-          <FeaturedArticleFallback nextPostDays={nextPostDays} />
-        )}
+        <div className="nh-at-grid">
+          {/* Coluna Acervo */}
+          <div className="nh-at-col">
+            <div className="nh-at-col-img">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Khunrath_Amphitheatrum_1609.jpg/800px-Khunrath_Amphitheatrum_1609.jpg" alt="Acervo" />
+              <div className="nh-at-col-img-overlay" />
+            </div>
+            <div className="nh-at-col-body">
+              <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 3, color: '#c8960a', opacity: 0.7, marginBottom: 8, textTransform: 'uppercase' }}>Acervo · Livros PDF</p>
+              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 28, letterSpacing: 2, color: 'var(--cream)', marginBottom: 12 }}>GRIMÓRIO DIGITAL</h3>
+              <p style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: '#a89880', lineHeight: 1.7, marginBottom: 20 }}>
+                Obras fundamentais do ocultismo em PDF — leia no navegador com progresso salvo.
+              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {[
+                  { title: 'O Kybalion — Três Iniciados', locked: false },
+                  { title: 'Corpus Hermeticum — Hermes Trismegisto', locked: true },
+                  { title: 'A Doutrina Secreta — H. P. Blavatsky', locked: true },
+                  { title: 'Zohar — Shimon bar Yochai', locked: true },
+                ].map((book, i) => (
+                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, opacity: book.locked ? 0.35 : 1, filter: book.locked ? 'blur(0.8px)' : 'none' }}>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: book.locked ? '#b02a1e' : '#c8960a' }}>◉</span>
+                    <span style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--cream)' }}>{book.title}</span>
+                    {book.locked && (
+                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, color: '#b02a1e', letterSpacing: 2, background: 'rgba(176,42,30,0.1)', padding: '1px 5px', marginLeft: 'auto', whiteSpace: 'nowrap' }}>✦ ASSINANTE</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
 
-        {/* 3-card grid */}
-        <div className="articles-grid">
-          {grid.length > 0
-            ? grid.map(t => <GridCard key={t.id} post={t} labelMap={labelMap} />)
-            : <FallbackGridCards />
-          }
+          {/* Coluna Trilhas */}
+          <div className="nh-at-col">
+            <div className="nh-at-col-img">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Ripley_scroll_bottom.jpg/800px-Ripley_scroll_bottom.jpg" alt="Trilhas" />
+              <div className="nh-at-col-img-overlay" />
+            </div>
+            <div className="nh-at-col-body">
+              <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 3, color: '#c8960a', opacity: 0.7, marginBottom: 8, textTransform: 'uppercase' }}>Trilhas · Iniciação Estruturada</p>
+              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 28, letterSpacing: 2, color: 'var(--cream)', marginBottom: 12 }}>CAMINHOS DO INICIADO</h3>
+              <p style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: '#a89880', lineHeight: 1.7, marginBottom: 20 }}>
+                Sequências curadas de transmissões para guiar seu estudo do básico ao avançado.
+              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {[
+                  { num: 'I', title: 'Fundamentos do Hermetismo', count: 7, locked: false },
+                  { num: 'II', title: 'A Grande Obra Alquímica', count: 9, locked: true },
+                  { num: 'III', title: 'Kabbalah e a Árvore da Vida', count: 8, locked: true },
+                  { num: 'IV', title: 'Gnose e os Evangelhos Ocultos', count: 6, locked: true },
+                ].map((trail, i) => (
+                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, opacity: trail.locked ? 0.35 : 1, filter: trail.locked ? 'blur(0.8px)' : 'none' }}>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: '#c8960a', width: 20, flexShrink: 0 }}>{trail.num}</span>
+                    <div style={{ flex: 1 }}>
+                      <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--cream)', marginBottom: 2 }}>{trail.title}</p>
+                      <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: '#a89880' }}>{trail.count} transmissões</p>
+                    </div>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: 2, padding: '2px 6px', whiteSpace: 'nowrap', color: trail.locked ? '#b02a1e' : '#c8960a', background: trail.locked ? 'rgba(176,42,30,0.1)' : 'rgba(200,150,10,0.1)' }}>
+                      {trail.locked ? '✦ ASSINANTE' : '◉ LIVRE'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div style={{ padding: '14px 0', display: 'flex', justifyContent: 'flex-end' }}>
-          <Link href="/transmissoes" style={{
-            fontFamily: 'var(--font-mono)', fontSize: 12, letterSpacing: 3,
-            color: 'var(--muted)', textDecoration: 'none', textTransform: 'uppercase',
-          }}>
-            Ver todas as transmissões →
+        <div style={{ textAlign: 'center', marginTop: 32 }}>
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: 10, opacity: 0.45, marginBottom: 20 }}>
+            Tudo isso incluso na assinatura — sem custo adicional
+          </p>
+          <Link href="/membros" className="nh-btn-primary">
+            Assinar por R$27,90/mês →
           </Link>
         </div>
       </section>
 
-      {/* BANNER */}
-      <section className='hidden lg:flex w-full py-3 lg:py-5'>
-        <Link href="/transmissoes" >
-          <img src="/assets/banner-reduce.png"></img>
-        </Link>
+      {/* ═══ 6. BANNER DE ASCENSÃO ═══ */}
+      <section className="nh-banner">
+        <div className="nh-banner-img">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="https://upload.wikimedia.org/wikipedia/commons/thumb/7/72/Manly_Palmer_Hall_collection_of_alchemical_manuscripts%2C_1500-1825_%281600%29_%2814577434199%29.jpg/960px-Manly_Palmer_Hall_collection_of_alchemical_manuscripts%2C_1500-1825_%281600%29_%2814577434199%29.jpg"
+            alt=""
+          />
+        </div>
+        <div className="nh-banner-overlay" />
+        <div className="nh-banner-content">
+          <div>
+            <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 4, color: '#c8960a', marginBottom: 10, textTransform: 'uppercase' }}>
+              ✦ Portal Oculto · Est. MMXXVI
+            </p>
+            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(32px,4vw,44px)', letterSpacing: 3, color: 'var(--cream)', marginBottom: 10 }}>
+              ASCENDA AO PORTAL
+            </h2>
+            <p style={{ fontFamily: 'var(--font-body)', fontStyle: 'italic', fontSize: 13, color: '#a89880', maxWidth: 400 }}>
+              O conhecimento que transforma não está na superfície — está esperando por quem ousa descer mais fundo.
+            </p>
+          </div>
+          <Link href="/membros" className="nh-btn-primary" style={{ whiteSpace: 'nowrap' }}>
+            Assinar agora →
+          </Link>
+        </div>
       </section>
 
-      {/* MEMBERSHIP SECTION */}
-      <MembershipSection />
+      {/* ═══ 7. PRICING ═══ */}
+      <section className="nh-pricing">
+        <div style={{ textAlign: 'center', marginBottom: 8 }}>
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 4, color: '#c8960a', textTransform: 'uppercase', marginBottom: 12 }}>✦ Ascenda</p>
+          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(36px,5vw,46px)', letterSpacing: 3, color: 'var(--cream)', marginBottom: 12 }}>
+            ESCOLHA SEU CAMINHO
+          </h2>
+          <p style={{ fontFamily: 'var(--font-body)', fontStyle: 'italic', fontSize: 14, color: '#a89880' }}>
+            Dois níveis de acesso — do iniciado ao adepto.
+          </p>
+        </div>
+
+        <div className="nh-pricing-grid">
+          {/* Plano Iniciado */}
+          <div className="nh-plan">
+            <p style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: 4, color: '#a89880', textTransform: 'uppercase', marginBottom: 16 }}>INICIADO</p>
+            <div style={{ marginBottom: 24 }}>
+              <span style={{ fontFamily: 'var(--font-display)', fontSize: 36, color: 'var(--cream)' }}>R$19,99</span>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: '#a89880' }}>/mês</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 28 }}>
+              {[
+                'Transmissões exclusivas',
+                'Quiz de Hermes + XP',
+                '4 livros mensais',
+                'Trilhas de iniciação',
+                'Grimório digital',
+                { text: 'Acervo completo', off: true },
+              ].map((f, i) => {
+                const off = typeof f === 'object' && f.off
+                const text = typeof f === 'string' ? f : f.text
+                return (
+                  <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: off ? '#a89880' : '#b02a1e', marginTop: 2 }}>{off ? '○' : '◉'}</span>
+                    <span style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: off ? '#a89880' : 'var(--cream)', textDecoration: off ? 'line-through' : 'none', opacity: off ? 0.5 : 1 }}>{text}</span>
+                  </div>
+                )
+              })}
+            </div>
+            <Link href="/membros" style={{ display: 'block', width: '100%', padding: '14px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: 3, textTransform: 'uppercase', background: 'transparent', border: '1px solid rgba(237,229,216,0.15)', color: 'var(--cream)', textDecoration: 'none' }}>
+              Iniciar →
+            </Link>
+          </div>
+
+          {/* Plano Adepto */}
+          <div className="nh-plan nh-plan-featured">
+            <div style={{ position: 'absolute', top: 0, left: 0, right: 0, background: '#c8960a', padding: '5px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 2, color: '#fff', textTransform: 'uppercase' }}>
+              ✦ Recomendado
+            </div>
+            <div style={{ paddingTop: 28 }}>
+              <p style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: 4, color: '#c8960a', textTransform: 'uppercase', marginBottom: 16 }}>ADEPTO</p>
+              <div style={{ marginBottom: 24 }}>
+                <span style={{ fontFamily: 'var(--font-display)', fontSize: 36, color: 'var(--cream)' }}>R$27,90</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: '#a89880' }}>/mês</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 28 }}>
+                {[
+                  'Tudo do Iniciado',
+                  'Acervo completo de livros PDF',
+                  'Progresso de leitura salvo',
+                  'Suporte prioritário',
+                  'Ranking & badges',
+                  'Recursos futuros',
+                ].map((f, i) => (
+                  <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: '#c8960a', marginTop: 2 }}>◉</span>
+                    <span style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--cream)' }}>{f}</span>
+                  </div>
+                ))}
+              </div>
+              <Link href="/membros?upgrade=adepto" style={{ display: 'block', width: '100%', padding: '14px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: 3, textTransform: 'uppercase', background: '#c8960a', border: 'none', color: '#fff', textDecoration: 'none', transition: 'background .2s' }}
+                onMouseEnter={undefined}
+              >
+                Ascender →
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        <p style={{ textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 9, opacity: 0.3, marginTop: 24 }}>
+          Cancele a qualquer momento · Pagamento via cartão ou Pix
+        </p>
+      </section>
 
       <HermesBot message="Bem-vindo ao QHIETHUS. Explore as transmissões ou navegue pelas categorias para iniciar sua jornada." />
     </>
-  )
-}
-
-/* ─── Countdown label helper ─── */
-function countdownLabel(days: number | null): { line: string; num: string } {
-  if (days === null) return { line: 'próximo conteúdo', num: 'Em breve' }
-  if (days <= 0)     return { line: 'próximo conteúdo', num: 'Hoje' }
-  if (days === 1)    return { line: 'próximo conteúdo', num: 'Amanhã' }
-  return { line: 'próximo conteúdo', num: `em ${days} dias` }
-}
-
-/* ─── Featured Article ─── */
-function FeaturedArticle({ transmissao: t, nextPostDays, labelMap = {}, isSubscriber = false }: { transmissao: Transmissao; nextPostDays: number | null; labelMap?: CategoryLabelMap; isSubscriber?: boolean }) {
-  const catLabel = t.categories.map(c => resolveCategoryLabel(c, labelMap)).join(' · ')
-  const preview = t.excerpt || (t.content ? t.content.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 30).join(' ') + '…' : '…')
-  const dateStr = formatDatePT(t.published_at).toUpperCase()
-  const { line: cLine, num: cNum } = countdownLabel(nextPostDays)
-  const isLocked = t.access === 'locked' && !isSubscriber
-
-  return (
-    <Link href={`/artigo/${t.slug}`} className="article-featured">
-      {/* Main content */}
-      <div className="af-main">
-        <p className="af-cat">{catLabel}</p>
-        <h2 className="af-title">{t.title}</h2>
-        <p className={`af-excerpt${isLocked ? ' af-blurred' : ''}`}>{preview}</p>
-
-        {/* VIP center badge — only show for non-subscribers */}
-        {isLocked && (
-          <div className="af-center-badge">
-            <div className="af-veil-tag">
-              <div className="af-veil-line-top" />
-              <div className="af-veil-diamond" />
-              <span className="af-veil-text">Assinantes</span>
-              <div className="af-veil-diamond" />
-              <div className="af-veil-line-bot" />
-            </div>
-            <span className="af-veil-sub">acesso exclusivo</span>
-          </div>
-        )}
-      </div>
-
-      {/* Right meta */}
-      <div className="af-side">
-        <div className="af-meta-block">
-          {([
-            ['Data', dateStr],
-            ['Leitura', `${t.read_time_minutes} min`],
-            ['Categoria', catLabel.split(' · ')[0]],
-          ] as [string, string][]).map(([label, value]) => (
-            <div key={label} className="af-meta-row">
-              <span className="af-meta-label">{label}</span>
-              <span className="af-meta-val">{value}</span>
-            </div>
-          ))}
-        </div>
-
-        <div className="af-next">
-          <p className="af-next-label">{cLine}</p>
-          <p className="af-next-days"><span>{cNum}</span></p>
-          <div className="af-next-bar">
-            <div className="af-next-fill" />
-          </div>
-        </div>
-      </div>
-    </Link>
-  )
-}
-
-function FeaturedArticleFallback({ nextPostDays }: { nextPostDays: number | null }) {
-  const { line: cLine, num: cNum } = countdownLabel(nextPostDays)
-  return (
-    <div className="article-featured">
-      <div className="af-main">
-        <p className="af-cat">Cabala · Árvore da Vida</p>
-        <h2 className="af-title">O Silêncio Entre os Véus:<br />Ain Soph e a Emanação do Ser</h2>
-        <p className="af-excerpt af-blurred">
-          Antes da criação, havia apenas o Sem Fim — o Ain Soph. Não um vazio, mas uma plenitude tão absoluta que nenhum nome pode alcançá-la.
-        </p>
-        <div className="af-center-badge">
-          <div className="af-veil-tag">
-            <div className="af-veil-line-top" />
-            <div className="af-veil-diamond" />
-            <span className="af-veil-text">Assinantes</span>
-            <div className="af-veil-diamond" />
-            <div className="af-veil-line-bot" />
-          </div>
-          <span className="af-veil-sub">acesso exclusivo</span>
-        </div>
-      </div>
-      <div className="af-side">
-        <div className="af-meta-block">
-          {([['Data', 'MAR 2026'], ['Leitura', '14 min'], ['Categoria', 'Cabala']] as [string, string][]).map(([l, v]) => (
-            <div key={l} className="af-meta-row">
-              <span className="af-meta-label">{l}</span>
-              <span className="af-meta-val">{v}</span>
-            </div>
-          ))}
-        </div>
-        <div className="af-next">
-          <p className="af-next-label">{cLine}</p>
-          <p className="af-next-days"><span>{cNum}</span></p>
-          <div className="af-next-bar">
-            <div className="af-next-fill" />
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/* ─── Grid Card ─── */
-function GridCard({ post, labelMap = {} }: { post: Transmissao; labelMap?: CategoryLabelMap }) {
-  const catLabel = post.categories[0] ? resolveCategoryLabel(post.categories[0], labelMap) : ''
-  return (
-    <Link href={`/artigo/${post.slug}`} className="ag-card">
-      <div className="ag-num">{padNumber(post.number)}</div>
-      <div className="ag-cat">
-        <span>{catLabel}</span>
-        <span className="ag-time">est. {post.read_time_minutes} min</span>
-      </div>
-      <h3 className="ag-title">{post?.title}</h3>
-      <span>{post?.excerpt}</span>
-      <span className={`ag-status ${post.access === 'free' ? 'free' : 'paid'}`}>
-        {post.access === 'free' ? '◉ LEITURA LIVRE' : '◈ ASSINANTES'}
-      </span>
-    </Link>
-  )
-}
-
-function FallbackGridCards() {
-  const cards = [
-    { num: 1, title: 'A Mente como Primeiro Princípio', cat: 'Hermetismo', mins: 8, access: 'free' },
-    { num: 2, title: 'Os Arquontes e o Deus Demiurgo de Valentino', cat: 'Gnosticismo', mins: 11, access: 'free' },
-    { num: 3, title: 'Nigredo: A Putrefação Necessária do Ego', cat: 'Alquimia', mins: 6, access: 'free' },
-  ]
-  return (
-    <>
-      {cards.map(p => (
-        <div key={p.num} className="ag-card">
-          <div className="ag-num">{padNumber(p.num)}</div>
-          <div className="ag-cat">
-            <span>{p.cat}</span>
-            <span className="ag-time">{p.mins} min</span>
-          </div>
-          <h3 className="ag-title">{p.title}</h3>
-          <span className="ag-status free">◉ LEITURA LIVRE</span>
-        </div>
-      ))}
-    </>
-  )
-}
-
-/* ─── Membership Section ─── */
-function MembershipSection() {
-  const plans = [
-    {
-      name: 'Profano', price: 'R$ 0', period: 'gratuito',
-      href: '/login', cta: 'Entrar', featured: false,
-      features: [
-        { on: true,  text: 'Transmissões de Leitura Livre' },
-        { on: true,  text: 'Bot Hermes para instruir' },
-        { on: true,  text: 'Perfil com XP' },
-        { on: false, text: 'Transmissões exclusivas' },
-        { on: false, text: 'Quiz & XP bônus' },
-        { on: false, text: 'Trilhas de estudo' },
-        { on: false, text: 'Grimório Digital' },
-        { on: false, text: 'Acervo de livros PDF' },
-      ],
-    },
-    {
-      name: 'Iniciado', price: 'R$19,99', period: '/mês',
-      href: '/membros', cta: 'Assinar →', featured: false,
-      features: [
-        { on: true, text: 'Tudo do plano Profano' },
-        { on: true, text: 'Transmissões exclusivas' },
-        { on: true, text: 'Quiz de Hermes + XP bônus' },
-        { on: true, text: '4 livros mensais' },
-        { on: true, text: 'Trilhas Exclusivas de estudo' },
-        { on: true, text: 'Grimório Digital' },
-        { on: true, text: 'Ranking global & Badges' },
-        { on: false, text: 'Acervo de livros PDF' },
-      ],
-    },
-    {
-      name: 'Adepto', price: 'R$27,90', period: '/mês',
-      href: '/membros?upgrade=adepto', cta: 'Assinar →', featured: true,
-      badge: '✦ Recomendado',
-      features: [
-        { on: true, text: 'Tudo do plano Iniciado' },
-        { on: true, text: 'Acervo completo de livros PDF' },
-        { on: true, text: 'Progresso de leitura salvo' },
-        { on: true, text: 'Suporte prioritário' },
-      ],
-    },
-    {
-      name: 'Acervo', price: 'R$19,99', period: '/mês',
-      href: '/membros?upgrade=acervo', cta: 'Assinar →', featured: false,
-      features: [
-        { on: true,  text: 'Transmissões de Leitura Livre' },
-        { on: true,  text: 'Acervo completo de livros PDF' },
-        { on: true,  text: 'Progresso de leitura salvo' },
-        { on: false,  text: 'Grimório Digital' },
-        { on: false, text: 'Transmissões exclusivas' },
-        { on: false, text: 'Trilhas & XP bônus' },
-      ],
-    },
-  ]
-
-  return (
-    <section style={{ borderTop: '1px solid var(--faint)', borderBottom: '1px solid var(--faint)' }}>
-      {/* Header */}
-      <div style={{ padding: 'clamp(32px,4vw,56px) var(--px) clamp(20px,3vw,32px)', borderBottom: '1px solid var(--faint)' }}>
-        <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(40px,7vw,80px)', letterSpacing: 4, color: 'var(--cream)', lineHeight: 1 }}>
-          ASCEN<span style={{ color: 'var(--red)' }}>DA</span>
-        </h2>
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: 'clamp(14px,1.4vw,17px)', color: 'var(--muted)', marginTop: 12, maxWidth: 560, lineHeight: 1.7 }}>
-          Quatro caminhos se abrem diante do buscador. Do livre ao total — cada um com sua profundidade.
-        </p>
-      </div>
-
-      {/* 4-column grid */}
-      <div className="home-plans-grid">
-        {plans.map((p, i) => (
-          <div key={p.name} className={`home-plan-card${p.featured ? ' featured' : ''}${i < 3 ? ' border-r' : ''}`}>
-            {p.badge && (
-              <div style={{
-                position: 'absolute', top: 0, right: 0,
-                background: 'var(--gold)', color: '#000',
-                fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 2,
-                padding: '3px 10px', textTransform: 'uppercase',
-              }}>
-                {p.badge}
-              </div>
-            )}
-
-            <p className="plan-name" style={{ color: p.featured ? 'var(--gold)' : undefined }}>{p.name}</p>
-
-            <div style={{ margin: '12px 0 8px' }}>
-              <span className="plan-price">{p.price}</span>
-              <span className="plan-period"> {p.period}</span>
-            </div>
-
-            <div style={{ flex: 1, marginBottom: 24, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {p.features.map((f, fi) => (
-                <div key={fi} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                  <span style={{
-                    fontFamily: 'var(--font-mono)', fontSize: 9, flexShrink: 0, marginTop: 3,
-                    color: f.on
-                      ? (p.featured ? 'var(--gold)' : 'var(--red)')
-                      : 'var(--cream-dim)',
-                  }}>
-                    {f.on ? '◉' : '○'}
-                  </span>
-                  <span style={{
-                    fontFamily: 'var(--font-body)', fontSize: 13, lineHeight: 1.5,
-                    color: f.on ? 'var(--cream)' : 'var(--cream-dim)',
-                  }}>
-                    {f.text}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            <Link
-              href={p.href}
-              className="plan-cta"
-              style={{ background: p.featured ? 'var(--gold)' : undefined, color: p.featured ? '#000' : undefined, textDecoration: 'none', display: 'block', textAlign: 'center' }}
-            >
-              {p.cta}
-            </Link>
-          </div>
-        ))}
-      </div>
-    </section>
   )
 }
