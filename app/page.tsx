@@ -228,8 +228,8 @@ export default async function HomePage() {
           gap: 1px; background: rgba(200,150,10,0.12); margin-top: 40px;
         }
         .nh-at-col { background: #110e0b; overflow: hidden; }
-        .nh-at-col-img { position: relative; height: 260px; overflow: hidden; }
-        .nh-at-col-img img { width: 100%; height: 100%; object-fit: cover; filter: sepia(0.20) contrast(1.25); }
+        .nh-at-col-img { position: relative; height: clamp(180px, 22vw, 260px); overflow: hidden; }
+        .nh-at-col-img img { width: 100%; height: 100%; object-fit: cover; object-position: center top; filter: sepia(0.20) contrast(1.25); }
         .nh-at-col-img-overlay {
           position: absolute; inset: 0;
           background: linear-gradient(to bottom, transparent 30%, #080503 100%);
@@ -276,6 +276,8 @@ export default async function HomePage() {
           .nh-editorial-grid { grid-template-columns: 1fr; }
           .nh-acervo-trilhas { padding: 40px 24px; }
           .nh-at-grid { grid-template-columns: 1fr; }
+          .nh-at-col-img { height: 200px; }
+          .nh-at-col-body { padding: 20px 20px 28px; }
           .nh-banner-content { flex-direction: column; text-align: center; padding: 0 24px; }
           .nh-pricing { padding: 40px 24px; }
           .nh-pricing-grid { grid-template-columns: 1fr; max-width: 100%; }
@@ -444,7 +446,7 @@ export default async function HomePage() {
           <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(28px,3vw,34px)', letterSpacing: 3, color: 'var(--cream)' }}>
             Transmissões
           </h2>
-          <Link href="/transmissoes" style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: 2, color: '#c8960a', textDecoration: 'none' }}>
+          <Link href="/transmissoes" style={{ fontFamily: 'var(--font-mono)', fontSize: 13, letterSpacing: 2, color: '#c8960a', textDecoration: 'none' }}>
             Ver todas as {total} →
           </Link>
         </div>
@@ -576,18 +578,18 @@ export default async function HomePage() {
           <div className="nh-at-col">
             <div className="nh-at-col-img">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Khunrath_Amphitheatrum_1609.jpg/800px-Khunrath_Amphitheatrum_1609.jpg" alt="" />
+              <img src="/assets/acervo.png"></img>
               <div className="nh-at-col-img-overlay" />
             </div>
             <div className="nh-at-col-body">
               <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 3, color: '#c8960a', opacity: 0.7, marginBottom: 8, textTransform: 'uppercase' }}>Acervo · Livros PDF</p>
               <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 28, letterSpacing: 2, color: 'var(--cream)', marginBottom: 16 }}>GRIMÓRIO DIGITAL</h3>
-              <p style={{ fontFamily: 'var(--font-body)', fontStyle: 'italic', fontSize: 14, color: '#a89880', lineHeight: 1.8, marginBottom: 20 }}>
-                Textos que sobreviveram séculos de supressão. Obras que moveram iniciados, alquimistas e magistas — agora reunidas em um único acervo. Leia no navegador, com progresso salvo.
+              <p style={{ fontFamily: 'var(--font-body)',  fontSize: 14, color: '#a89880', lineHeight: 1.8, marginBottom: 20 }}>
+                Textos que sobreviveram séculos de supressão. Obras que moveram iniciados, alquimistas e magistas, agora reunidas em um único acervo. Leia no navegador, com progresso salvo.
               </p>
               <div style={{ borderTop: '1px solid rgba(200,150,10,0.1)', paddingTop: 20 }}>
                 <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 3, color: '#c8960a', opacity: 0.6, marginBottom: 14, textTransform: 'uppercase' }}>
-                  O acervo aguarda o iniciado ✦
+                  O nosso acervo aguarda o iniciado ✦
                 </p>
                 {/* Três barras borradas simulando títulos */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -609,7 +611,7 @@ export default async function HomePage() {
           <div className="nh-at-col">
             <div className="nh-at-col-img">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Ripley_scroll_bottom.jpg/800px-Ripley_scroll_bottom.jpg" alt="" />
+              <img src="/assets/trilhas.png"></img>
               <div className="nh-at-col-img-overlay" />
             </div>
             <div className="nh-at-col-body">
@@ -629,7 +631,7 @@ export default async function HomePage() {
                         display: 'flex', alignItems: 'center', gap: 12,
                         ...(isLocked ? {
                           opacity: 0.25,
-                          filter: 'blur(3px)',
+                          filter: 'blur(0.8px)',
                           userSelect: 'none',
                           pointerEvents: 'none',
                         } : {}),
@@ -788,4 +790,3 @@ export default async function HomePage() {
     </>
   )
 }
-    
