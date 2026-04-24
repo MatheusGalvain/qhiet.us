@@ -49,13 +49,29 @@ async function getData() {
       .order('published_at', { ascending: false })
       .limit(1).single()
 
-    // Editorial: 4 transmissões mais recentes publicadas
-    const { data: editorial } = await supabase
+    // Editorial: transmissões com destaque na home, fallback para as mais recentes
+    const { data: featuredHome } = await supabase
       .from('transmissoes')
       .select('id, slug, number, title, excerpt, categories, access, read_time_minutes, published_at, image_url')
       .eq('status', 'published')
+      .eq('featured_home', true)
       .order('published_at', { ascending: false })
       .limit(4)
+
+    // Se tiver menos de 4 com featured_home, completa com as mais recentes
+    const editorialIds = (featuredHome ?? []).map((t: any) => t.id)
+    let editorial = featuredHome ?? []
+    if (editorial.length < 4) {
+      const needed = 4 - editorial.length
+      const { data: recent } = await supabase
+        .from('transmissoes')
+        .select('id, slug, number, title, excerpt, categories, access, read_time_minutes, published_at, image_url')
+        .eq('status', 'published')
+        .not('id', 'in', editorialIds.length > 0 ? `(${editorialIds.join(',')})` : '(00000000-0000-0000-0000-000000000000)')
+        .order('published_at', { ascending: false })
+        .limit(needed)
+      editorial = [...editorial, ...(recent ?? [])]
+    }
 
     const { count: total } = await supabase
       .from('transmissoes').select('*', { count: 'exact', head: true }).eq('status', 'published')
@@ -390,7 +406,7 @@ export default async function HomePage() {
       <div className="nh-quote">
         <div className="nh-quote-img">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/Fludd_ptolemaic_universe.png/800px-Fludd_ptolemaic_universe.png" alt="Fludd universo ptolemaico" />
+          <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/5/5a/Frontpage_-_Robert_Fludd_-_Utriusque_cosmi_Historia_-_1617-19.png/1920px-Frontpage_-_Robert_Fludd_-_Utriusque_cosmi_Historia_-_1617-19.png" alt="Fludd universo ptolemaico" />
           <div className="nh-quote-img-overlay" />
         </div>
         <div className="nh-quote-text">

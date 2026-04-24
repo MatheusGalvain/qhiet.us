@@ -51,6 +51,8 @@ export default function TransmissaoForm({ initial = {}, mode }: Props) {
     scheduled_at:      initial.published_at
       ? initial.published_at.slice(0, 10)
       : '',
+    image_url:         (initial as any).image_url     ?? '',
+    featured_home:     (initial as any).featured_home ?? false,
   })
 
   // Auto-generate slug from title (unless manually edited)
@@ -80,6 +82,7 @@ export default function TransmissaoForm({ initial = {}, mode }: Props) {
 
     const payload = {
       ...form,
+      image_url:    form.image_url || null,
       // pass scheduled_at so the API can use it as published_at on drafts
       published_at: form.scheduled_at || null,
     }
@@ -174,6 +177,35 @@ export default function TransmissaoForm({ initial = {}, mode }: Props) {
               rows={3}
               style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.7 }}
             />
+          </div>
+
+          {/* Image URL */}
+          <div>
+            <label style={labelStyle}>Imagem de capa (URL)</label>
+            <input
+              type="url"
+              value={form.image_url}
+              onChange={e => setForm(f => ({ ...f, image_url: e.target.value }))}
+              placeholder="https://upload.wikimedia.org/…"
+              style={{ ...inputStyle, fontFamily: 'var(--font-mono)', fontSize: 13 }}
+            />
+            {form.image_url && (
+              <div style={{ marginTop: 10, position: 'relative', height: 120, overflow: 'hidden' }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={form.image_url}
+                  alt="Preview"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', filter: 'sepia(0.5) brightness(0.45) contrast(1.2)' }}
+                  onError={e => { (e.currentTarget as HTMLImageElement).style.display = 'none' }}
+                />
+                <p style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--muted)', marginTop: 6 }}>
+                  Preview com filtro aplicado
+                </p>
+              </div>
+            )}
+            <p style={{ fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: 1, color: 'var(--muted)', marginTop: 6, lineHeight: 1.6 }}>
+              Cole uma URL de imagem. Sem imagem, o sistema usa uma foto da categoria automaticamente.
+            </p>
           </div>
 
           {/* Content */}
@@ -343,6 +375,28 @@ export default function TransmissaoForm({ initial = {}, mode }: Props) {
               )}
             </div>
           )}
+
+          {/* Destaque na Home */}
+          <div style={{ border: `1px solid ${form.featured_home ? 'var(--gold-dim)' : 'var(--faint)'}`, padding: 20, background: form.featured_home ? 'rgba(200,150,10,0.05)' : 'transparent', transition: 'all .2s' }}>
+            <label style={labelStyle}>Destaque na Home</label>
+            <button
+              type="button"
+              onClick={() => setForm(f => ({ ...f, featured_home: !f.featured_home }))}
+              style={{
+                width: '100%', padding: '12px',
+                fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: 3, textTransform: 'uppercase',
+                background: form.featured_home ? 'rgba(200,150,10,0.15)' : 'transparent',
+                border: `1px solid ${form.featured_home ? 'var(--gold-dim)' : 'var(--faint)'}`,
+                color: form.featured_home ? 'var(--gold)' : 'var(--muted)',
+                cursor: 'pointer', transition: 'all .2s',
+              }}
+            >
+              {form.featured_home ? '✦ Aparece na home' : '○ Não aparece na home'}
+            </button>
+            <p style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: 1, color: 'var(--muted)', marginTop: 8, lineHeight: 1.6 }}>
+              Ativado: esta transmissão entra no grid editorial da home. A home exibe as 4 mais recentes com este toggle ativo.
+            </p>
+          </div>
 
           {/* Submit */}
           <button
