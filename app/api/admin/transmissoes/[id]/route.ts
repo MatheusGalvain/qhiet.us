@@ -39,7 +39,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
   if (body.status === 'published' && !body.published_at) {
     updatePayload.published_at = new Date().toISOString()
   }
-  // Remove helper field that doesn't exist in DB
+  // Remove helper fields that don't exist in DB
   delete updatePayload.scheduled_at
 
   const { data, error } = await supabase
@@ -49,7 +49,18 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     .select()
     .single()
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) {
+    // Se a coluna ainda não existe no banco (migration pendente), tenta sem ela
+    if (error.message?.includes('featured_home') || error.message?.includes('image_url')) {
+      delete updatePayload.featured_home
+      delete updatePayload.image_url
+      const { data: data2, error: error2 } = await supabase
+        .from('transmissoes').update(updatePayload).eq('id', params.id).select().single()
+      if (error2) return NextResponse.json({ error: error2.message }, { status: 500 })
+      return NextResponse.json({ ...data2, _migration_pending: true })
+    }
+    return NextResponse.json({ error: error.message }, { status: 500 })
+  }
   return NextResponse.json(data)
 }
 

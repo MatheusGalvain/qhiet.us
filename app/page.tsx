@@ -41,13 +41,22 @@ async function getData() {
       isSubscriber = canAccessAny(activePlans, 'transmissoes_exclusivas')
     }
 
-    // Card do Hero: transmissão exclusiva mais recente
-    const { data: featured } = await supabase
+    // Card do Hero: primeira locked com featured_home=true, fallback para a mais recente locked
+    const { data: featuredPinned } = await supabase
+      .from('transmissoes')
+      .select('id, slug, title, excerpt, categories, access, read_time_minutes, published_at, image_url')
+      .eq('access', 'locked').eq('status', 'published').eq('featured_home', true)
+      .order('published_at', { ascending: false })
+      .limit(1).maybeSingle()
+
+    const { data: featuredFallback } = !featuredPinned ? await supabase
       .from('transmissoes')
       .select('id, slug, title, excerpt, categories, access, read_time_minutes, published_at, image_url')
       .eq('access', 'locked').eq('status', 'published')
       .order('published_at', { ascending: false })
-      .limit(1).single()
+      .limit(1).maybeSingle() : { data: null }
+
+    const featured = featuredPinned ?? featuredFallback
 
     // Editorial: transmissões com destaque na home, fallback para as mais recentes
     const { data: featuredHome } = await supabase
@@ -380,7 +389,7 @@ export default async function HomePage() {
       <div className="nh-stats">
         <div className="nh-stat">
           <div className="nh-stat-num">
-            {total}<span style={{ color: '#c8960a' }}>✦</span>
+            {total}<span style={{ color: '#c8960a' }}></span>
           </div>
           <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 2, opacity: 0.5, marginTop: 6, textTransform: 'uppercase' }}>
             Transmissões no portal
