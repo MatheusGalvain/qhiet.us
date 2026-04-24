@@ -276,7 +276,8 @@ export default async function HomePage() {
           .nh-editorial-grid { grid-template-columns: 1fr; }
           .nh-acervo-trilhas { padding: 40px 24px; }
           .nh-at-grid { grid-template-columns: 1fr; }
-          .nh-at-col-img { height: 200px; }
+          .nh-at-col-img { height: auto; aspect-ratio: 4/3; }
+          .nh-at-col-img img { object-fit: cover; object-position: center center; }
           .nh-at-col-body { padding: 20px 20px 28px; }
           .nh-banner-content { flex-direction: column; text-align: center; padding: 0 24px; }
           .nh-pricing { padding: 40px 24px; }
