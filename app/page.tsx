@@ -228,9 +228,6 @@ export default async function HomePage() {
           gap: 1px; background: rgba(200,150,10,0.12); margin-top: 40px;
         }
         .nh-at-col { background: #110e0b; overflow: hidden; }
-        .nh-at-col-img { position: relative; height: clamp(180px, 22vw, 260px); overflow: hidden; }
-        .nh-at-col-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; filter: sepia(0.20) contrast(1.25); }
-        .nh-at-col-img-overlay { position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 30%, #080503 100%); }
         .nh-at-col-body { padding: 28px 32px 36px; }
 
         /* ── Banner ── */
@@ -273,7 +270,6 @@ export default async function HomePage() {
           .nh-editorial-grid { grid-template-columns: 1fr; }
           .nh-acervo-trilhas { padding: 40px 24px; }
           .nh-at-grid { grid-template-columns: 1fr; }
-          .nh-at-col-img { height: unset; aspect-ratio: 4/3; }
           .nh-at-col-body { padding: 20px 20px 28px; }
           .nh-banner-content { flex-direction: column; text-align: center; padding: 0 24px; }
           .nh-pricing { padding: 40px 24px; }
@@ -573,10 +569,9 @@ export default async function HomePage() {
         <div className="nh-at-grid">
           {/* Coluna Acervo */}
           <div className="nh-at-col">
-            <div className="nh-at-col-img">
+            <div className="relative overflow-hidden w-full aspect-[10/3] lg:aspect-[4/3] md:aspect-automd:h-[160px] lg:h-[180px] 2xl:h-[260px]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/assets/acervo.png"></img>
-              <div className="nh-at-col-img-overlay" />
+              <img src="/assets/acervo.png" alt="" className="absolute inset-0 w-full h-none lg:h-full object-contain object-top" style={{ filter: 'sepia(0.20) contrast(1.25)' }} />
             </div>
             <div className="nh-at-col-body">
               <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 3, color: '#c8960a', opacity: 0.7, marginBottom: 8, textTransform: 'uppercase' }}>Acervo · Livros PDF</p>
@@ -606,10 +601,10 @@ export default async function HomePage() {
 
           {/* Coluna Trilhas */}
           <div className="nh-at-col">
-            <div className="nh-at-col-img">
+           <div className="relative overflow-hidden w-full aspect-[10/3] lg:aspect-[4/3] md:aspect-automd:h-[160px] lg:h-[180px] 2xl:h-[260px]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/assets/trilhas.png"></img>
-              <div className="nh-at-col-img-overlay" />
+              <img src="/assets/trilhas.png" alt="" className="absolute inset-0 w-full h-none lg:h-full object-contain object-top" style={{ filter: 'sepia(0.20) contrast(1.25)' }} />
+             
             </div>
             <div className="nh-at-col-body">
               <p style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 3, color: '#c8960a', opacity: 0.7, marginBottom: 8, textTransform: 'uppercase' }}>Trilhas · Iniciação Estruturada</p>
@@ -783,4 +778,7 @@ export default async function HomePage() {
         </p>
       </section>
 
-      <HermesBot message="Bem-vindo ao QHIETHUS. Explore as transmissões ou navegue pelas categorias para iniciar sua jor
+      <HermesBot message="Bem-vindo ao QHIETHUS. Explore as transmissões ou navegue pelas categorias para iniciar sua jornada!" />
+</>
+  )
+}
