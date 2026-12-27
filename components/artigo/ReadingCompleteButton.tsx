@@ -81,6 +81,7 @@ export default function ReadingCompleteButton({ transmissaoId, xpReward = 50 }: 
         margin: '0px 0 32px',
       }}>
         <button
+          className="reading-complete"
           onClick={handleComplete}
           disabled={alreadyRead || loading}
           style={{

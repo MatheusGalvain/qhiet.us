@@ -3,6 +3,7 @@ import { stripe } from '@/lib/stripe/client'
 import { PRICE_TO_PLAN, addPlan, resolvePlans } from '@/lib/plans'
 import type { Plan } from '@/lib/plans'
 import { createServiceClient } from '@/lib/supabase/server'
+import { grantPixPass, isPixSession, refundPixPass } from '@/lib/pix'
 import type Stripe from 'stripe'
 
 /** Merge a new plan into the existing plans array and compute primary plan — lookup by user id */
@@ -84,8 +85,24 @@ export async function POST(request: NextRequest) {
   const supabase = createServiceClient()
 
   switch (event.type) {
+    // O Pix pode ser confirmado depois que o checkout termina
+    case 'checkout.session.async_payment_succeeded':
     case 'checkout.session.completed': {
       const session = event.data.object as Stripe.Checkout.Session
+
+      if (isPixSession(session)) {
+        // Ainda não pago → aguarda o async_payment_succeeded
+        if (session.payment_status !== 'paid') break
+        try {
+          await grantPixPass(session)
+        } catch (err) {
+          // 500 faz a Stripe reenviar o evento; sem isso o cliente pagaria e ficaria sem acesso
+          console.error('[webhook] Pix grant error:', err)
+          return NextResponse.json({ error: 'Falha ao liberar Pix' }, { status: 500 })
+        }
+        break
+      }
+
       const userId = session.metadata?.userId
       if (!userId) break
 
@@ -96,6 +113,19 @@ export async function POST(request: NextRequest) {
         stripe_customer_id:     session.customer     as string,
         stripe_subscription_id: session.subscription as string,
       })
+      break
+    }
+
+    case 'charge.refunded': {
+      const charge = event.data.object as Stripe.Charge
+      // Só reembolso total encerra o acesso; pagamentos no cartão são ignorados
+      if (!charge.refunded || !charge.payment_intent) break
+      try {
+        await refundPixPass(charge.payment_intent as string)
+      } catch (err) {
+        console.error('[webhook] Pix refund error:', err)
+        return NextResponse.json({ error: 'Falha ao processar reembolso' }, { status: 500 })
+      }
       break
     }
 

@@ -9,28 +9,15 @@ interface HermesBotProps {
 export default function HermesBot({
   message = 'Explore o portal. O conhecimento aguarda.',
 }: HermesBotProps) {
-  const [hidden, setHidden] = useState(true)
+  const [hidden, setHidden] = useState(true) // começa fechado; abre só no clique
   const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
     setMounted(true)
-    const closed = localStorage.getItem('hermes-closed')
-    const isMobile = window.innerWidth < 768
-    // Desktop: show unless user already closed this session
-    if (!isMobile && closed !== '1') {
-      setHidden(false)
-    }
-    // Mobile: always starts hidden
   }, [])
 
   function toggle() {
-    const next = !hidden
-    setHidden(next)
-    if (next) {
-      localStorage.setItem('hermes-closed', '1')
-    } else {
-      localStorage.removeItem('hermes-closed')
-    }
+    setHidden(h => !h)
   }
 
   if (!mounted) return null

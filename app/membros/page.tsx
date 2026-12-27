@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import type { Metadata } from 'next'
 import { PLAN_META, resolvePlans } from '@/lib/plans'
+import { getActivePixPasses, PIX_PASS_DAYS } from '@/lib/pix'
 import type { Plan } from '@/types'
 
 export const revalidate = 0
@@ -22,7 +23,12 @@ async function getStats() {
   const rawPlan  = (profileRes.data as any)?.plan  as Plan | null
   const rawPlans = (profileRes.data as any)?.plans as string[] | null
   const activePlans = resolvePlans(rawPlans, rawPlan)
+  // Planos que vieram de Pix podem ser renovados aqui
+  const pixPlans = user
+    ? await getActivePixPasses(user.id).then(ps => ps.map(p => p.plan as string)).catch(() => [])
+    : []
   return {
+    pixPlans,
     transmissoesCount: transmissoesCount ?? 0,
     currentPlan:  (rawPlan ?? 'profano') as Plan,
     activePlans,   // e.g. ['acervo', 'iniciado'] or ['adepto']
@@ -117,18 +123,24 @@ const COMPARE_ROWS = [
 ]
 
 export default async function MembrosPage({ searchParams }: { searchParams: { error?: string; detail?: string } }) {
-  const { transmissoesCount, currentPlan, activePlans, isLoggedIn } = await getStats()
+  const { transmissoesCount, currentPlan, activePlans, pixPlans, isLoggedIn } = await getStats()
   const stripeError = searchParams?.error === 'stripe' ? (searchParams?.detail ?? 'Erro ao processar pagamento.') : null
   const configError = searchParams?.error === 'config'
+  const pixError =
+    searchParams?.error === 'pix_cartao'
+      ? 'Você já tem uma assinatura ativa no cartão. Para mudar de plano, use o upgrade em Perfil → Configurações.'
+    : searchParams?.error === 'pix_indisponivel'
+      ? 'O Pix está indisponível no momento. Tente novamente mais tarde ou assine com cartão.'
+    : null
 
   return (
     <>
       {/* Stripe error banner */}
-      {(stripeError || configError) && (
+      {(stripeError || configError || pixError) && (
         <div style={{ background: 'rgba(180,30,20,0.12)', border: '1px solid var(--red-dim)', borderLeft: '3px solid var(--red)', padding: '14px 20px', margin: '0 var(--px)', fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: 1.5, color: 'var(--red)', lineHeight: 1.8 }}>
           {configError
             ? 'Configuração incompleta — verifique as variáveis STRIPE_PRICE_ID_* no ambiente.'
-            : stripeError}
+            : pixError ?? stripeError}
         </div>
       )}
 
@@ -183,7 +195,7 @@ export default async function MembrosPage({ searchParams }: { searchParams: { er
       <div style={{ borderBottom: '1px solid var(--faint)' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '20px var(--px)', borderBottom: '1px solid var(--faint)' }}>
           <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(40px,6vw,64px)', letterSpacing: 3, color: 'var(--red)' }}>PLANOS</h2>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 15, color: 'var(--muted)' }}>Sem fidelidade. Cancele quando quiser.</p>
+          <p style={{ fontFamily: 'var(--font-body)', fontSize: 15, color: 'var(--muted)' }}>Cartão: assinatura mensal, cancele quando quiser. Pix: {PIX_PASS_DAYS} dias de acesso, sem renovação automática.</p>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
@@ -269,6 +281,9 @@ export default async function MembrosPage({ searchParams }: { searchParams: { er
                         featured={p.featured}
                       />
                 }
+                {p.key !== 'profano' && !includedInAdepto && (!isActive || pixPlans.includes(p.key)) && (
+                  <PixButton plan={p.key} renew={isActive} />
+                )}
               </div>
             )
           })}
@@ -352,6 +367,18 @@ function CheckoutButton({ plan, label, fullWidth = false, featured = false, disa
         color: featured ? '#000' : undefined,
       }}>
         {label}
+      </button>
+    </form>
+  )
+}
+
+function PixButton({ plan, renew }: { plan: string; renew: boolean }) {
+  return (
+    <form action="/api/checkout" method="POST" style={{ width: '100%', marginTop: 10 }}>
+      <input type="hidden" name="plan" value={plan} />
+      <input type="hidden" name="method" value="pix" />
+      <button type="submit" className="btn-ghost" style={{ display: 'block', width: '100%', textAlign: 'center' }}>
+        {renew ? `Renovar com Pix · +${PIX_PASS_DAYS} dias` : `Pagar com Pix · ${PIX_PASS_DAYS} dias`}
       </button>
     </form>
   )

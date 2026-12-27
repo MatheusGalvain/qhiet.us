@@ -45,6 +45,70 @@ export async function createCheckoutSession({
   })
 }
 
+/**
+ * Checkout avulso por Pix. Contas Stripe brasileiras não têm Pix recorrente,
+ * então o pagamento é único e libera um período fixo (ver lib/pix.ts).
+ * O valor vem do mesmo price da assinatura, para os dois nunca divergirem.
+ */
+export async function createPixCheckoutSession({
+  userId,
+  userEmail,
+  plan,
+  days,
+  successUrl,
+  cancelUrl,
+}: {
+  userId: string
+  userEmail: string
+  plan: string
+  days: number
+  successUrl: string
+  cancelUrl: string
+}) {
+  const price = await stripe.prices.retrieve(PLAN_TO_PRICE[plan])
+  if (price.currency !== 'brl' || !price.unit_amount) {
+    throw new Error('O Pix exige um preço fixo em BRL')
+  }
+
+  const metadata = { userId, plan, kind: 'pix_pass' }
+
+  return stripe.checkout.sessions.create({
+    payment_method_types: ['pix'],
+    mode: 'payment',
+    customer_email: userEmail,
+    line_items: [{
+      price_data: {
+        currency: 'brl',
+        unit_amount: price.unit_amount,
+        product: price.product as string,
+      },
+      quantity: 1,
+    }],
+    payment_method_options: { pix: { expires_after_seconds: 3600 } },
+    custom_text: {
+      submit: { message: `Pagamento único: ${days} dias de acesso, sem renovação automática.` },
+    },
+    metadata,
+    payment_intent_data: { metadata },
+    success_url: successUrl,
+    cancel_url: cancelUrl,
+    locale: 'pt-BR',
+  })
+}
+
+/** true se a assinatura no cartão ainda está valendo na Stripe */
+export async function hasLiveSubscription(subscriptionId: string | null | undefined): Promise<boolean> {
+  if (!subscriptionId) return false
+  try {
+    const sub = await stripe.subscriptions.retrieve(subscriptionId)
+    return ['active', 'trialing', 'past_due', 'unpaid'].includes(sub.status)
+  } catch (err: any) {
+    // ID de outro ambiente (teste/produção) ou já removido
+    if (err?.code === 'resource_missing') return false
+    throw err
+  }
+}
+
 /** Create Stripe Customer Portal session */
 export async function createPortalSession({
   customerId,

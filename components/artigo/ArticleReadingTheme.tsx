@@ -29,6 +29,7 @@ export default function ArticleReadingTheme() {
 
   return (
     <button
+      className="reading-toggle"
       onClick={toggle}
       title={light ? 'Modo escuro' : 'Modo claro'}
       style={{

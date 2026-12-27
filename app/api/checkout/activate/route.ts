@@ -26,6 +26,7 @@ import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { addPlan, resolvePlans } from '@/lib/plans'
 import type { Plan } from '@/lib/plans'
 import { sendWelcomeEmail } from '@/lib/resend/client'
+import { grantPixPass, isPixSession } from '@/lib/pix'
 
 const VALID_PLANS = ['iniciado', 'adepto', 'acervo'] as const
 type ValidPlan = typeof VALID_PLANS[number]
@@ -65,6 +66,12 @@ export async function POST(request: NextRequest) {
     const metaUserId = session.metadata?.userId
     if (!metaUserId || metaUserId !== user.id) {
       return NextResponse.json({ error: 'Sessão não pertence ao usuário' }, { status: 403 })
+    }
+
+    // ── Pix avulso: libera o período pago (idempotente com o webhook) ─────
+    if (isPixSession(session)) {
+      await grantPixPass(session)
+      return NextResponse.json({ ok: true, plan: session.metadata?.plan })
     }
 
     // ── 4. Determinar novo plano ──────────────────────────────────────────

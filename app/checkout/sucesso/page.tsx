@@ -134,6 +134,7 @@ function SucessoInner() {
   const params      = useSearchParams()
   const planKey     = params.get('plan') ?? 'iniciado'
   const sessionId   = params.get('session_id') ?? ''
+  const isPix       = params.get('method') === 'pix'
   const meta        = PLAN_META[planKey] ?? PLAN_META['iniciado']
 
   const [shown,       setShown]       = useState(false)
@@ -145,29 +146,46 @@ function SucessoInner() {
   // ── Ativar plano imediatamente via API (não depende de webhook) ──────
   useEffect(() => {
     if (!sessionId) return   // sem session_id não há como verificar
-    if (activated || activating) return
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout>
+
+    const activate = async (attempt: number) => {
+      try {
+        const r    = await fetch('/api/checkout/activate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId }),
+        })
+        const data = await r.json()
+        if (cancelled) return
+        // 402 = o banco ainda não confirmou o Pix: tenta de novo por ~2 min
+        if (r.status === 402 && isPix && attempt < 40) {
+          timer = setTimeout(() => activate(attempt + 1), 3000)
+          return
+        }
+        if (data.ok) setActivated(true)
+        else if (r.status === 402 && isPix) setActivateErr('Pix ainda não confirmado. Seu acesso será liberado assim que o banco confirmar.')
+        else setActivateErr(data.error ?? 'Erro desconhecido')
+      } catch (e: any) {
+        if (cancelled) return
+        setActivateErr(e.message)
+      }
+      setActivating(false)
+    }
 
     setActivating(true)
-    fetch('/api/checkout/activate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId }),
-    })
-      .then(r => r.json())
-      .then(data => {
-        if (data.ok) setActivated(true)
-        else setActivateErr(data.error ?? 'Erro desconhecido')
-      })
-      .catch(e => setActivateErr(e.message))
-      .finally(() => setActivating(false))
+    activate(1)
+    return () => { cancelled = true; clearTimeout(timer) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId])
 
   // fade-in
   useEffect(() => { const t = setTimeout(() => setShown(true), 150); return () => clearTimeout(t) }, [])
 
-  // countdown + redirect
+  // countdown + redirect (no Pix, só depois da confirmação)
+  const waitingPix = isPix && !activated
   useEffect(() => {
+    if (waitingPix) return
     const iv = setInterval(() => {
       setCountdown(prev => {
         if (prev <= 1) { clearInterval(iv); router.push('/perfil'); return 0 }
@@ -175,7 +193,7 @@ function SucessoInner() {
       })
     }, 1000)
     return () => clearInterval(iv)
-  }, [router])
+  }, [router, waitingPix])
 
   return (
     <div style={{
@@ -189,7 +207,7 @@ function SucessoInner() {
       overflow: 'hidden',
       padding: '2rem',
     }}>
-      <ConfettiCanvas />
+      {!waitingPix && <ConfettiCanvas />}
 
       {/* radial glow behind card */}
       <div style={{
@@ -240,7 +258,7 @@ function SucessoInner() {
           lineHeight: 1,
           marginBottom: '0.3rem',
         }}>
-          PARABÉNS
+          {waitingPix ? 'AGUARDANDO PIX' : 'PARABÉNS'}
         </h1>
 
         {/* plan badge */}
@@ -270,7 +288,11 @@ function SucessoInner() {
           lineHeight: 1.75,
           marginBottom: '1.4rem',
         }}>
-          Sua assinatura foi confirmada com sucesso.<br />
+          {waitingPix
+            ? 'Estamos aguardando a confirmação do seu pagamento.'
+            : isPix
+              ? 'Pix confirmado: 30 dias de acesso liberados.'
+              : 'Sua assinatura foi confirmada com sucesso.'}<br />
           {meta.desc}
         </p>
 
@@ -282,7 +304,7 @@ function SucessoInner() {
           textTransform: 'uppercase',
           marginBottom: '2rem',
         }}>
-          ✦ &nbsp; Bem-vindo ao círculo interno &nbsp; ✦
+          {waitingPix ? 'Isso costuma levar alguns segundos' : <>✦ &nbsp; Bem-vindo ao círculo interno &nbsp; ✦</>}
         </p>
 
         {/* CTA */}
@@ -330,7 +352,7 @@ function SucessoInner() {
         )}
 
         {/* countdown */}
-        <p style={{
+        {!waitingPix && <p style={{
           fontFamily: 'var(--font-mono)',
           fontSize: '0.72rem',
           letterSpacing: '0.1em',
@@ -339,7 +361,7 @@ function SucessoInner() {
         }}>
           Redirecionando em{' '}
           <span style={{ color: 'var(--muted)' }}>{countdown}s</span>
-        </p>
+        </p>}
       </div>
 
       <style>{`

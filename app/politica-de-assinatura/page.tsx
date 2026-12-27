@@ -21,15 +21,23 @@ export default function PoliticaAssinaturaPage() {
         <LegalLI><S>Plano Adepto — R$27,90/mês:</S> tudo do Iniciado mais acesso completo à Biblioteca de livros com leitor PDF integrado e grimório na biblioteca.</LegalLI>
         <LegalLI><S>Plano Acervo — R$19,99/mês:</S> acesso à Biblioteca completa de livros com leitor integrado e grimório. Não inclui transmissões exclusivas nem trilhas.</LegalLI>
       </LegalUL>
-      <LegalP>Todos os planos são cobrados mensalmente de forma recorrente. As regras de cobrança, cancelamento e reembolso abaixo aplicam-se a todos os planos pagos.</LegalP>
+      <LegalP>No cartão, os planos são cobrados mensalmente de forma recorrente. No Pix, cada pagamento é único e libera 30 dias de acesso. As regras de cobrança, cancelamento e reembolso abaixo aplicam-se a todos os planos pagos.</LegalP>
 
       <LegalH2>Cobrança</LegalH2>
-      <LegalP>A assinatura é cobrada mensalmente de forma recorrente no cartão cadastrado:</LegalP>
+      <LegalP>No cartão, a assinatura é cobrada mensalmente de forma recorrente:</LegalP>
       <LegalUL>
         <LegalLI>A primeira cobrança ocorre no momento da assinatura.</LegalLI>
         <LegalLI>As cobranças seguintes ocorrem no mesmo dia do mês a cada 30 dias.</LegalLI>
         <LegalLI>O processamento é realizado pelo Stripe, plataforma segura e certificada.</LegalLI>
         <LegalLI>Você receberá um recibo por e-mail a cada cobrança.</LegalLI>
+      </LegalUL>
+
+      <LegalH2>Pagamento com Pix</LegalH2>
+      <LegalUL>
+        <LegalLI>Cada pagamento é único e libera <S>30 dias de acesso</S> ao plano escolhido, pelo mesmo valor mensal.</LegalLI>
+        <LegalLI>Não há renovação automática. Ao fim do período, a conta volta ao Plano Profano, com histórico, XP e badges mantidos.</LegalLI>
+        <LegalLI>Você pode renovar antes do vencimento: os 30 dias são somados ao período atual.</LegalLI>
+        <LegalLI>As regras de reembolso abaixo também valem para o Pix. Com o reembolso integral, o acesso daquele pagamento é encerrado.</LegalLI>
       </LegalUL>
 
       <LegalHighlight>

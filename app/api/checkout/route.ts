@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createCheckoutSession } from '@/lib/stripe/client'
+import { createCheckoutSession, createPixCheckoutSession, hasLiveSubscription } from '@/lib/stripe/client'
+import { getActivePixPasses, PIX_PASS_DAYS } from '@/lib/pix'
+import { resolvePlans } from '@/lib/plans'
 import { createClient } from '@/lib/supabase/server'
 
 export async function POST(request: NextRequest) {
@@ -7,6 +9,7 @@ export async function POST(request: NextRequest) {
     // Read plan from form body (default: 'iniciado')
     const body = await request.formData().catch(() => null)
     const plan = (body?.get('plan') as string) || 'iniciado'
+    const isPix = body?.get('method') === 'pix'
 
     const PRICE_MAP: Record<string, string | undefined> = {
       iniciado: process.env.STRIPE_PRICE_ID_INICIADO,
@@ -27,7 +30,47 @@ export async function POST(request: NextRequest) {
     }
 
     const { data: profile } = await supabase
-      .from('profiles').select('email, name, plan').eq('id', user.id).single()
+      .from('profiles').select('email, name, plan, plans, stripe_subscription_id').eq('id', user.id).single()
+
+    // ── Pix: pagamento único que libera PIX_PASS_DAYS dias ────────────────
+    if (isPix) {
+      const back = (error: string) =>
+        NextResponse.redirect(new URL(`/membros?error=${error}`, request.url), { status: 303 })
+
+      // Confere a tabela antes de cobrar: sem ela o pagamento não teria como ser liberado
+      let passes
+      try {
+        passes = await getActivePixPasses(user.id)
+      } catch (err) {
+        console.error('[checkout] Pix indisponível:', err)
+        return back('pix_indisponivel')
+      }
+
+      // Já tem o plano (ou o Adepto, que inclui todos) sem ser por Pix → nada a comprar.
+      // Se o plano veio de um Pix, comprar de novo é renovação e soma os dias.
+      const active  = resolvePlans((profile as any)?.plans, (profile as any)?.plan)
+      const renewal = passes.some(p => p.plan === plan)
+      if (!renewal && (active.includes(plan as any) || active.includes('adepto'))) {
+        return NextResponse.redirect(new URL('/perfil', request.url), { status: 303 })
+      }
+
+      // Evita pagar duas vezes: quem assina no cartão troca de plano pelo upgrade
+      if (await hasLiveSubscription((profile as any)?.stripe_subscription_id)) {
+        return back('pix_cartao')
+      }
+
+      const origin = request.nextUrl.origin
+      const pixSession = await createPixCheckoutSession({
+        userId: user.id,
+        userEmail: (profile as any)?.email ?? user.email!,
+        plan,
+        days: PIX_PASS_DAYS,
+        successUrl: `${origin}/checkout/sucesso?plan=${plan}&method=pix&session_id={CHECKOUT_SESSION_ID}`,
+        cancelUrl:  `${origin}/membros`,
+      })
+      if (!pixSession.url) return back('stripe')
+      return NextResponse.redirect(pixSession.url, { status: 303 })
+    }
 
     // Guard: already on this plan or a higher one
     const currentPlan = (profile as any)?.plan ?? 'profano'

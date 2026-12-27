@@ -27,6 +27,8 @@ export default function TransmissaoForm({ initial = {}, mode }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [slugManual, setSlugManual] = useState(!!initial.slug)
   const [dbCategories, setDbCategories] = useState<DbCategory[]>([])
+  // Preserve the original full timestamp so saving doesn't shift the sort order
+  const originalPublishedAt = (initial as any).published_at ?? null
 
   useEffect(() => {
     fetch('/api/admin/categories')
@@ -83,8 +85,11 @@ export default function TransmissaoForm({ initial = {}, mode }: Props) {
     const payload = {
       ...form,
       image_url:    form.image_url || null,
-      // pass scheduled_at so the API can use it as published_at on drafts
-      published_at: form.scheduled_at || null,
+      // Published records: keep the original full timestamp to preserve sort order.
+      // Drafts/scheduled: use the scheduled_at date picked by the user.
+      published_at: form.status === 'published'
+        ? (originalPublishedAt ?? new Date().toISOString())
+        : (form.scheduled_at || null),
     }
     const res = await fetch(url, {
       method: mode === 'create' ? 'POST' : 'PUT',

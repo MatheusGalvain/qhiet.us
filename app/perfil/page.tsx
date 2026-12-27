@@ -5,6 +5,7 @@ import type { CategoryLabelMap } from '@/lib/getCategoryLabelMap'
 import Link from 'next/link'
 import type { Profile } from '@/types'
 import { canAccess, canAccessAny, resolvePlans, PLAN_META } from '@/lib/plans'
+import { getActivePixPasses, PIX_PASS_DAYS } from '@/lib/pix'
 import { getRank, getNextRank, RANK_THRESHOLDS, formatDatePT, formatNumber, getCategorySymbol, padNumber } from '@/lib/utils'
 import type { Metadata } from 'next'
 import ActivityHeatmap from '@/components/perfil/ActivityHeatmap'
@@ -181,7 +182,11 @@ async function getData(page: number) {
     bookCount = count ?? 0
   } catch (_) {}
 
-  return { profile: profile as Profile, xpEvents: xpEvents ?? [], books: books ?? [], activityMap, totalActiveDays, historyTotal: historyTotal ?? 0, totalPages, currentPage: page, trailCompletions, trailsInProgress, bookCount, activePlans }
+  // Passe Pix do plano atual (null para quem assina no cartão)
+  const pixPasses = await getActivePixPasses(user.id).catch(() => [])
+  const pixPass = pixPasses.find(p => p.plan === profile!.plan) ?? null
+
+  return { pixPass, profile: profile as Profile, xpEvents: xpEvents ?? [], books: books ?? [], activityMap, totalActiveDays, historyTotal: historyTotal ?? 0, totalPages, currentPage: page, trailCompletions, trailsInProgress, bookCount, activePlans }
 }
 
 export default async function PerfilPage({
@@ -190,7 +195,7 @@ export default async function PerfilPage({
   searchParams: { page?: string; erro?: string }
 }) {
   const page = Math.max(1, parseInt(searchParams?.page ?? '1', 10) || 1)
-  const [{ profile, xpEvents, books, activityMap, totalActiveDays, historyTotal, totalPages, currentPage, trailCompletions, trailsInProgress, bookCount, activePlans }, labelMap] = await Promise.all([getData(page), getCategoryLabelMap()])
+  const [{ pixPass, profile, xpEvents, books, activityMap, totalActiveDays, historyTotal, totalPages, currentPage, trailCompletions, trailsInProgress, bookCount, activePlans }, labelMap] = await Promise.all([getData(page), getCategoryLabelMap()])
   const rank = getRank(profile.xp_total)
   const nextRank = getNextRank(profile.xp_total)
   const xpToNext = nextRank ? nextRank.min - profile.xp_total : 0
@@ -593,15 +598,33 @@ export default async function PerfilPage({
                       {profile.plan === 'adepto' ? 'Acesso total · transmissões + biblioteca' : profile.plan === 'acervo' ? 'Acesso à biblioteca · livros mensais' : 'Acesso completo · transmissões + livros'}
                     </p>
                   </div>
-                  <BillingPortalButton />
+                  {pixPass ? (
+                    <form action="/api/checkout" method="POST">
+                      <input type="hidden" name="plan" value={pixPass.plan} />
+                      <input type="hidden" name="method" value="pix" />
+                      <button type="submit" className="btn-ghost">Renovar com Pix →</button>
+                    </form>
+                  ) : <BillingPortalButton />}
                 </div>
-                {(profile.plan === 'iniciado' || profile.plan === 'acervo') && (
+                {pixPass && profile.stripe_subscription_id && (
+                  <div style={{ marginBottom: 16 }}><BillingPortalButton /></div>
+                )}
+                {!pixPass && (profile.plan === 'iniciado' || profile.plan === 'acervo') && (
                   <UpgradeButton fromPlan={profile.plan as 'iniciado' | 'acervo'} />
                 )}
                 <p style={{ fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: 1, color: 'var(--muted)', lineHeight: 1.9 }}>
-                  Para cancelar, clique em &ldquo;Gerenciar assinatura&rdquo;. Você será redirecionado
+                  {pixPass ? (
+                    <>
+                      Pago com Pix. Acesso até{' '}
+                      <span style={{ color: 'var(--cream)' }}>
+                        {new Date(pixPass.expires_at).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}
+                      </span>.
+                      Não há renovação automática nem nada a cancelar. Ao renovar antes do fim,
+                      os {PIX_PASS_DAYS} dias são somados ao período atual.
+                    </>
+                  ) : <>Para cancelar, clique em &ldquo;Gerenciar assinatura&rdquo;. Você será redirecionado
                   para o portal seguro da Stripe onde pode cancelar, alterar o método de pagamento
-                  ou ver o histórico de cobranças. O acesso permanece ativo até o fim do período pago.
+                  ou ver o histórico de cobranças. O acesso permanece ativo até o fim do período pago.</>}
                 </p>
               </div>
             )

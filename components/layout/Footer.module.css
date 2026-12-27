@@ -1,0 +1,22 @@
+.footer { position: relative; overflow: hidden; background: #0a0908; border-top: 1px solid #2b2622; padding: 64px var(--px) 0; }
+.colunas { position: relative; display: grid; grid-template-columns: 1.7fr 1fr 1fr 1.2fr; gap: 40px 48px; }
+.logo { display: inline-block; font-family: var(--font-display); font-size: 28px; line-height: 1; letter-spacing: .38em; color: var(--cream); text-decoration: none; }
+.logo span { color: var(--red-logo); }
+.frase { margin-top: 18px; max-width: 34ch; font-family: var(--font-body-article); font-size: 16px; line-height: 1.55; color: var(--muted); text-wrap: pretty; }
+.titulo { margin-bottom: 8px; font-family: var(--font-display); font-weight: 400; font-size: 22px; line-height: 1.1; letter-spacing: .03em; color: var(--cream); }
+.lista { list-style: none; }
+.lista a, .social { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-family: var(--font-mono); font-size: 14px; color: var(--muted); text-decoration: none; transition: color 160ms ease; }
+.footer a:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+/* Marca-d'água: decorativa e propositalmente quase invisível */
+.marca { display: block; width: 100%; height: auto; margin-top: 40px; fill: var(--cream); opacity: .045; font-family: var(--font-display); font-size: 120px; pointer-events: none; user-select: none; }
+.marca tspan { fill: #ff3b26; }
+.base { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; margin-top: 32px; padding: 14px 72px 18px 0; border-top: 1px solid #2b2622; font-family: var(--font-mono); font-size: 13px; color: #8f8a81; }
+@media (hover: hover) and (pointer: fine) { .lista a:hover, .social:hover { color: var(--gold); } }
+@media (max-width: 1000px) {
+  .footer { padding-top: 44px; }
+  .colunas { grid-template-columns: 1fr 1fr; gap: 32px 20px; }
+  .marcaColuna, .ajuda { grid-column: 1 / -1; }
+  .lista a { min-height: 44px; }
+  .ajuda .lista { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; }
+  .marca { margin-top: 28px; }
+}

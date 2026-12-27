@@ -1,86 +1,71 @@
 import Link from 'next/link'
-import { IoLogoInstagram } from "react-icons/io5";
+import { IoLogoInstagram } from 'react-icons/io5'
+import FooterMarca from './FooterMarca'
+import s from './Footer.module.css'
 
-const EXPLORE_LINKS = [
-  { href: '/transmissoes', label: 'Transmissões' },
-  { href: '/categorias', label: 'Categorias' },
-  { href: '/ranking', label: 'Ranking' },
-  { href: '/perfil', label: 'Perfil' },
-]
-
-const MEMBER_LINKS = [
-  { href: '/membros', label: 'Planos' },
-  { href: '/login', label: 'Entrar' },
-  { href: '/login?tab=register', label: 'Criar conta' },
-]
-
-const HELP_LINKS = [
-  { href: '/politica-de-privacidade', label: 'Política de Privacidade' },
-  { href: '/politica-de-assinatura', label: 'Política de Assinatura' },
-  { href: '/termos-de-uso', label: 'Termos de Uso' },
-  { href: '/fale-conosco', label: 'Fale Conosco' },
+const COLUNAS = [
+  {
+    titulo: 'Explorar',
+    links: [
+      { href: '/transmissoes', label: 'Transmissões' },
+      { href: '/categorias', label: 'Categorias' },
+      { href: '/ranking', label: 'Ranking' },
+      { href: '/perfil', label: 'Perfil' },
+    ],
+  },
+  {
+    titulo: 'Membros',
+    links: [
+      { href: '/membros', label: 'Planos' },
+      { href: '/login', label: 'Entrar' },
+      { href: '/login?tab=register', label: 'Criar conta' },
+    ],
+  },
+  {
+    titulo: 'Ajuda',
+    classe: s.ajuda,
+    links: [
+      { href: '/politica-de-privacidade', label: 'Privacidade' },
+      { href: '/politica-de-assinatura', label: 'Assinatura' },
+      { href: '/termos-de-uso', label: 'Termos de uso' },
+      { href: '/fale-conosco', label: 'Fale conosco' },
+    ],
+  },
 ]
 
 export default function Footer() {
   return (
-    <footer className="site-footer">
-      <div className="footer-grid">
-        {/* Col 1 — Logo + desc */}
-        <div className="footer-col footer-col-brand">
-          <p className="footer-wordmark">
-            QHIETH<span style={{ color: 'var(--red)' }}>US</span>
+    <footer className={s.footer}>
+      <div className={s.colunas}>
+        <div className={s.marcaColuna}>
+          <Link href="/" className={s.logo} aria-label="QHIETHUS, página inicial">
+            QHIETH<span>US</span>
+          </Link>
+          <p className={s.frase}>
+            Hermetismo, gnose, alquimia e kabbalah, para os que buscam além do véu das aparências.
           </p>
-          <p className="footer-desc">
-            Portal de conhecimentos gerais. Para os que buscam além do véu das aparências.
-          </p>
-          <p className="footer-est">◉ Est. MMXXVI</p>
-        </div>
-        
-        {/* Col 2 — Explorar */}
-        <div className="footer-col">
-          <p className="footer-col-label">Explorar</p>
-          {EXPLORE_LINKS.map(({ href, label }) => (
-            <Link key={href} href={href} className="footer-link">
-              {label}
-            </Link>
-          ))}
         </div>
 
-        {/* Col 3 — Membros */}
-        <div className="footer-col">
-          <p className="footer-col-label">Membros</p>
-          {MEMBER_LINKS.map(({ href, label }) => (
-            <Link key={href} href={href} className="footer-link">
-              {label}
-            </Link>
-          ))}
-        </div>
-
-        {/* Col 3 — Links Ajudantes */}
-        <div className="footer-col">
-          <p className="footer-col-label">Ajuda</p>
-            {HELP_LINKS.map(({ href, label }) => (
-              <Link key={href} href={href} className="footer-link">
-                {label}
-              </Link>
-            ))}
-        </div>
+        {COLUNAS.map(({ titulo, classe, links }) => (
+          <nav key={titulo} className={classe} aria-label={titulo}>
+            <h2 className={s.titulo}>{titulo}</h2>
+            <ul className={s.lista}>
+              {links.map(({ href, label }) => (
+                <li key={href}><Link href={href}>{label}</Link></li>
+              ))}
+            </ul>
+          </nav>
+        ))}
       </div>
 
-      {/* Bottom bar */}
-      <div className="footer-bottom">
-        <p className="footer-copy">© QHIETHUS MMXXVI &nbsp;·&nbsp; ✦ &nbsp;◉&nbsp; ◈</p>
-        <div className='flex gap-4'>
-          <a
-            href="https://www.instagram.com/qhiethus/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="footer-instagram"
-          >
-            <IoLogoInstagram />
-            Instagram
-          </a>
-        </div>
+      <FooterMarca />
+
+      <div className={s.base}>
+        <p>© QHIETHUS MMXXVI</p>
+        <a href="https://www.instagram.com/qhiethus/" target="_blank" rel="noopener noreferrer" className={s.social}>
+          <IoLogoInstagram aria-hidden="true" />
+          Instagram
+        </a>
       </div>
     </footer>
   )

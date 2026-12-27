@@ -1417,10 +1417,20 @@ body {
 #article-content.reading-light {
   background: #f8f4ef;
 }
-#article-content.cat-tag-inline{
-  color: var(--faint);
-  border: 1px solid red;
+/* Categorias no modo claro: texto escuro sobre o creme */
+#article-content.reading-light .cat-tag-inline {
+  color: #1a1208;
+  background: rgba(176,42,30,0.08);
+  border-color: #b8877f;
 }
+#article-content.reading-light .cat-tag-inline:hover {
+  background: rgba(176,42,30,0.16);
+  border-color: var(--red);
+}
+/* Dourado mais escuro, para continuar legível no creme */
+#article-content.reading-light .cat-sym { color: #7a5600; }
+#article-content.reading-light .reading-toggle,
+#article-content.reading-light .reading-complete { --gold: #7a5600; --gold-dim: #b8954a; }
 #article-content.reading-light.article-title{
   color: var(--faint);
 }
