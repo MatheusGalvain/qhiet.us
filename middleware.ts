@@ -47,8 +47,8 @@ export async function middleware(request: NextRequest) {
   // ── Rate limit /control/login ────────────────────────────────────────────
   if (pathname === '/control/login') {
     const ip =
-      request.headers.get('x-forwarded-for')?.split(',')[0].trim() ??
       request.headers.get('x-real-ip') ??
+      request.headers.get('x-forwarded-for')?.split(',')[0].trim() ??
       'unknown'
     if (isRateLimited(ip)) {
       return new NextResponse('Too Many Requests', {
@@ -89,7 +89,11 @@ export async function middleware(request: NextRequest) {
 
   // ── Protect /control (admin panel) ────────────────────────────────────────
   if (pathname.startsWith('/control') && pathname !== '/control/login') {
-    if (!user) return NextResponse.redirect(new URL('/control/login', request.url))
+    // Confere o admin aqui também: o layout pode ser pulado numa navegação interna do Next
+    const { data: conta } = user
+      ? await supabase.from('profiles').select('is_admin').eq('id', user.id).single()
+      : { data: null }
+    if (conta?.is_admin !== true) return NextResponse.redirect(new URL('/control/login', request.url))
   }
 
   // ── Protect plan-gated routes ─────────────────────────────────────────────

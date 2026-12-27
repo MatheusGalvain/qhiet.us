@@ -1,3 +1,4 @@
+import { exigirAdmin } from '@/lib/admin'
 import { createServiceClient } from '@/lib/supabase/server'
 import Link from 'next/link'
 
@@ -41,6 +42,7 @@ async function getStats() {
 }
 
 export default async function AdminDashboard() {
+  await exigirAdmin()
   const stats = await getStats()
 
   const statCards = [

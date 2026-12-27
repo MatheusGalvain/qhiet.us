@@ -18,15 +18,15 @@ export async function POST(request: NextRequest) {
     }
 
     if (!process.env.STRIPE_SECRET_KEY || !PRICE_MAP[plan]) {
-      console.error(`[checkout] Missing Stripe env var for plan: ${plan}`)
-      return NextResponse.redirect(new URL('/membros?error=config', request.url))
+      console.error('[checkout] plano inválido ou sem preço configurado')
+      return NextResponse.redirect(new URL('/membros?error=config', request.url), { status: 303 })
     }
 
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
 
     if (!user) {
-      return NextResponse.redirect(new URL(`/login?redirect=/membros`, request.url))
+      return NextResponse.redirect(new URL('/login?redirect=/membros', request.url), { status: 303 })
     }
 
     const { data: profile } = await supabase
@@ -73,9 +73,14 @@ export async function POST(request: NextRequest) {
     }
 
     // Guard: already on this plan or a higher one
-    const currentPlan = (profile as any)?.plan ?? 'profano'
-    if (currentPlan === plan) {
-      return NextResponse.redirect(new URL('/perfil', request.url))
+    const planosAtuais = resolvePlans((profile as any)?.plans, (profile as any)?.plan)
+    if (planosAtuais.includes(plan as any) || planosAtuais.includes('adepto')) {
+      return NextResponse.redirect(new URL('/perfil', request.url), { status: 303 })
+    }
+
+    // Já existe assinatura no cartão: abrir outra cobraria duas vezes
+    if (await hasLiveSubscription((profile as any)?.stripe_subscription_id)) {
+      return NextResponse.redirect(new URL('/perfil#config', request.url), { status: 303 })
     }
 
     // Always derive the base URL from the incoming request so that:
@@ -106,8 +111,6 @@ export async function POST(request: NextRequest) {
   } catch (err: any) {
     const msg = err?.message ?? String(err)
     console.error('[checkout] Stripe error:', msg)
-    // Encode the Stripe error message so we can show it on the page
-    const params = new URLSearchParams({ error: 'stripe', detail: msg })
-    return NextResponse.redirect(new URL(`/membros?${params}`, request.url))
+    return NextResponse.redirect(new URL('/membros?error=stripe', request.url), { status: 303 })
   }
 }

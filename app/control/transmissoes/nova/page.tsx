@@ -1,9 +1,11 @@
+import { exigirAdmin } from '@/lib/admin'
 import TransmissaoForm from '@/components/admin/TransmissaoForm'
 import Link from 'next/link'
 
 export const metadata = { title: 'Nova Transmissão — Admin QHIETHUS' }
 
-export default function NovaTransmissaoPage() {
+export default async function NovaTransmissaoPage() {
+  await exigirAdmin()
   return (
     <div>
       <div style={{ marginBottom: 40 }}>

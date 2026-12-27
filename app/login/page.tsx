@@ -181,7 +181,7 @@ function LoginContent() {
           <button type="submit" className={s.botao} disabled={enviando}>{enviando ? 'Criando conta…' : 'Criar conta'}</button>
         </form>
         <p className={s.legal}>
-          Veja os <Link href="/termos-de-uso">termos de uso</Link> e a <Link href="/politica-de-privacidade">política de privacidade</Link>.
+          Ao criar a conta, você confirma que tem 18 anos ou mais e aceita os <Link href="/termos-de-uso">termos de uso</Link> e a <Link href="/politica-de-privacidade">política de privacidade</Link>.
         </p>
         <div className={s.rodape}>
           Já tem conta? <button type="button" className={s.link} onClick={() => ir('entrar')}>Entrar</button>

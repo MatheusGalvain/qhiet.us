@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 
 export const revalidate = 0
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { getCategoryLabelMap } from '@/lib/getCategoryLabelMap'
 import TransmissaoCard from '@/components/transmissoes/TransmissaoCard'
 import ReadingProgress from '@/components/artigo/ReadingProgress'
@@ -33,7 +33,9 @@ async function getData(slug: string) {
     isAdmin = profile?.is_admin ?? false
   }
 
-  const { data: transmissao } = await supabase
+  // O texto só sai do banco pelo servidor. Quem pode ver é decidido logo abaixo.
+  const service = createServiceClient()
+  const { data: transmissao } = await service
     .from('transmissoes').select('*').eq('slug', slug).single()
   if (!transmissao) return null
 
@@ -51,8 +53,15 @@ async function getData(slug: string) {
 
   const hasAccess = transmissao.access === 'free' || isSubscriber
 
-  const { data: quiz } = await supabase
-    .from('quizzes').select('*').eq('transmissao_id', transmissao.id).single()
+  // Quiz: mesma regra que o banco já aplicava, só para assinantes
+  let quiz: any = null
+  if (user) {
+    const { data: conta } = await service.from('profiles').select('is_subscriber').eq('id', user.id).single()
+    if (conta?.is_subscriber || isAdmin) {
+      const { data } = await service.from('quizzes').select('*').eq('transmissao_id', transmissao.id).maybeSingle()
+      quiz = data
+    }
+  }
 
   // ─── SECURITY: Never send protected content to the browser for non-subscribers ───
   // Client component props are serialized into __NEXT_DATA__ and visible in DevTools.
@@ -67,7 +76,7 @@ async function getData(slug: string) {
   // Recomendações: artigo free → só recomenda free; artigo pago → recomenda ambos
   let recQuery = supabase
     .from('transmissoes')
-    .select('*')
+    .select('id, slug, number, title, excerpt, categories, access, read_time_minutes, published_at, xp_reward, status')
     .eq('status', 'published')
     .neq('id', transmissao.id)
 
@@ -77,7 +86,7 @@ async function getData(slug: string) {
   // se locked, sem filtro de access → retorna free + locked
 
   const { data: transmissoes } = await recQuery.limit(6)
-  return { transmissao: safeTransmissao, transmissoes: transmissoes ?? [], isSubscriber, hasAccess, quiz, safeQuizQuestions }
+  return { transmissao: safeTransmissao, transmissoes: (transmissoes ?? []) as unknown as Transmissao[], isSubscriber, hasAccess, quiz, safeQuizQuestions }
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

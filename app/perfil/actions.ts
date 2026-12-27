@@ -34,7 +34,8 @@ export async function openBillingPortal(): Promise<{ url: string } | { error: st
           .eq('id', user.id)
       }
     } catch (err: any) {
-      return { error: `Erro ao buscar assinatura na Stripe: ${err?.message ?? String(err)}` }
+      console.error('[portal] assinatura:', err)
+      return { error: 'Não conseguimos abrir sua assinatura agora. Tente de novo em instantes.' }
     }
   }
 
@@ -85,10 +86,12 @@ export async function openBillingPortal(): Promise<{ url: string } | { error: st
 
         return { error: 'Sua assinatura foi cadastrada em ambiente de testes e não existe em produção. Entre em contato pelo suporte para regularizar.' }
       } catch (inner: any) {
-        return { error: `Erro ao recuperar cliente Stripe: ${inner?.message ?? String(inner)}` }
+        console.error('[portal] cliente:', inner)
+        return { error: 'Não conseguimos abrir sua assinatura agora. Fale com o suporte.' }
       }
     }
 
-    return { error: `Stripe: ${msg}` }
+    console.error('[portal]', msg)
+    return { error: 'Não conseguimos abrir sua assinatura agora. Tente de novo em instantes.' }
   }
 }

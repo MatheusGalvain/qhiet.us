@@ -1,3 +1,4 @@
+import { exigirAdmin } from '@/lib/admin'
 import { redirect, notFound } from 'next/navigation'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import Link from 'next/link'
@@ -28,6 +29,7 @@ async function getData(id: string) {
 }
 
 export default async function EditarBibliotecaPage({ params }: { params: { id: string } }) {
+  await exigirAdmin()
   const { book } = await getData(params.id)
 
   return (

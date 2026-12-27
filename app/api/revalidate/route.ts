@@ -1,5 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { revalidatePath, revalidateTag } from 'next/cache'
+import { createHash, timingSafeEqual } from 'crypto'
+
+/** Compara o segredo em tempo constante. Sem segredo configurado, ninguém passa. */
+function segredoConfere(recebido: string | null): boolean {
+  const esperado = process.env.REVALIDATE_SECRET
+  if (!esperado || !recebido) return false
+  const h = (v: string) => createHash('sha256').update(v).digest()
+  return timingSafeEqual(h(recebido), h(esperado))
+}
 
 /**
  * POST /api/revalidate
@@ -11,7 +20,7 @@ import { revalidatePath, revalidateTag } from 'next/cache'
  */
 export async function POST(request: NextRequest) {
   const secret = request.headers.get('x-revalidate-secret')
-  if (secret !== process.env.REVALIDATE_SECRET) {
+  if (!segredoConfere(secret)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
@@ -52,7 +61,7 @@ export async function GET(request: NextRequest) {
   const secret = searchParams.get('secret')
   const path   = searchParams.get('path') ?? '/'
 
-  if (secret !== process.env.REVALIDATE_SECRET) {
+  if (!segredoConfere(secret)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 

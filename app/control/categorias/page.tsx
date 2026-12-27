@@ -1,3 +1,4 @@
+import { exigirAdmin } from '@/lib/admin'
 import DeleteButton from '@/components/admin/DeleteButton';
 import ToggleActiveButton from '@/components/admin/ToggleActiveButton'
 import { createServiceClient } from '@/lib/supabase/server'
@@ -10,6 +11,7 @@ interface DbTransmissao { categories: string[] | null; status: string; access: s
 export const revalidate = 0
 
 export default async function AdminCategoriasPage() {
+  await exigirAdmin()
   const supabase = createServiceClient()
 
   const [{ data: transmissoes }, { data: dbCategories }] = await Promise.all([

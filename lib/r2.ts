@@ -47,3 +47,25 @@ export async function getSignedUploadUrl(key: string, contentType: string, expir
 export async function deleteFromR2(key: string): Promise<void> {
   await r2.send(new DeleteObjectCommand({ Bucket: R2_BUCKET, Key: key }))
 }
+
+/** Envia um PDF do R2 pelo servidor, respeitando pedidos de trecho (Range) do leitor. */
+export async function enviarPdf(key: string, range: string | null): Promise<Response> {
+  const trecho = range && /^bytes=\d*-\d*$/.test(range) && range !== 'bytes=-' ? range : undefined
+  let res
+  try {
+    res = await r2.send(new GetObjectCommand({ Bucket: R2_BUCKET, Key: key, Range: trecho }))
+  } catch (err) {
+    console.error('[r2]', err)
+    return Response.json({ error: 'File not available' }, { status: 502 })
+  }
+  if (!res.Body) return Response.json({ error: 'File not available' }, { status: 502 })
+
+  const headers: Record<string, string> = {
+    'Content-Type':  'application/pdf',
+    'Cache-Control': 'private, max-age=3600',
+    'Accept-Ranges': 'bytes',
+  }
+  if (res.ContentLength) headers['Content-Length'] = String(res.ContentLength)
+  if (res.ContentRange)  headers['Content-Range']  = res.ContentRange
+  return new Response(res.Body.transformToWebStream() as ReadableStream, { status: res.ContentRange ? 206 : 200, headers })
+}

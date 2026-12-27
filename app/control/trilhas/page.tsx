@@ -1,3 +1,4 @@
+import { exigirAdmin } from '@/lib/admin'
 import { createServiceClient } from '@/lib/supabase/server'
 import TrailsManager from '@/components/admin/TrailsManager'
 
@@ -23,6 +24,7 @@ async function getCategories() {
 }
 
 export default async function AdminTrilhasPage() {
+  await exigirAdmin()
   const [trails, categories] = await Promise.all([getTrails(), getCategories()])
 
   const published = trails.filter((t: any) => t.is_published).length

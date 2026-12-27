@@ -1,3 +1,4 @@
+import { exigirAdmin } from '@/lib/admin'
 import { createServiceClient } from '@/lib/supabase/server'
 import Link from 'next/link'
 import DeleteButton from '@/components/admin/DeleteButton'
@@ -18,6 +19,7 @@ type TRow = {
 }
 
 export default async function AdminTransmissoesPage() {
+  await exigirAdmin()
   const supabase = createServiceClient()
   const { data: transmissoes } = await supabase
     .from('transmissoes')

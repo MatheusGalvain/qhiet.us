@@ -1,3 +1,4 @@
+import { exigirAdmin } from '@/lib/admin'
 import { createServiceClient } from '@/lib/supabase/server'
 import BooksManager from '@/components/admin/BooksManager'
 
@@ -14,6 +15,7 @@ async function getBooks() {
 }
 
 export default async function AdminLivrosPage() {
+  await exigirAdmin()
   const books = await getBooks()
 
   const totalProfano  = books.filter((b: any) => !b.plan || b.plan === 'profano').length

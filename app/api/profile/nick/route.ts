@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { erroInterno } from '@/lib/seguranca'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 
 const COOLDOWN_DAYS = 20
@@ -8,8 +9,8 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
 
-  const body = await req.json()
-  const trimmed = (body.nick ?? '').trim()
+  const body = await req.json().catch(() => ({}))
+  const trimmed = typeof body.nick === 'string' ? body.nick.trim() : ''
 
   // Validate
   if (trimmed.length < 2)
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
   const { data: existing } = await service
     .from('profiles')
     .select('id')
-    .ilike('nick', trimmed)
+    .ilike('nick', trimmed.replace(/[%_\\]/g, '\\$&'))
     .neq('id', user.id)
     .maybeSingle()
 
@@ -61,7 +62,7 @@ export async function POST(req: NextRequest) {
   if (dbError) {
     if (dbError.code === '23505')
       return NextResponse.json({ error: 'Este nick já está em uso. Escolha outro.' }, { status: 400 })
-    return NextResponse.json({ error: dbError.message }, { status: 500 })
+    return erroInterno('profile/nick', dbError)
   }
 
   return NextResponse.json({ ok: true, nick: trimmed })

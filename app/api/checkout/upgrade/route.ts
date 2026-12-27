@@ -81,6 +81,8 @@ export async function POST(request: NextRequest) {
     await stripe.subscriptions.update(subscriptionId, {
       items: [{ id: currentItemId, price: priceId }],
       proration_behavior: 'always_invoice',
+      // Cartão recusado: a Stripe devolve erro e o plano não muda
+      payment_behavior: 'error_if_incomplete',
     })
 
     // ── 6. O webhook customer.subscription.updated vai atualizar o plano ──

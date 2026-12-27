@@ -87,11 +87,11 @@ const DUVIDAS: Array<{ p: string; r: React.ReactNode }> = [
   { p: 'Perco meu progresso se eu sair?', r: <>Não. A conta volta para o plano gratuito, com seu histórico de leitura, XP e badges mantidos.</> },
 ]
 
-export default async function MembrosPage({ searchParams }: { searchParams: { error?: string; detail?: string } }) {
+export default async function MembrosPage({ searchParams }: { searchParams: { error?: string } }) {
   const [conta, vitrine] = await Promise.all([getConta(), getVitrine()])
   const ehAdepto = conta.ativos.includes('adepto')
   const aviso =
-    searchParams?.error === 'stripe'           ? (searchParams?.detail ?? 'Erro ao processar pagamento.')
+    searchParams?.error === 'stripe'           ? 'Não conseguimos abrir o pagamento agora. Tente de novo em instantes.'
     : searchParams?.error === 'config'           ? 'Configuração incompleta: verifique as variáveis STRIPE_PRICE_ID_* no ambiente.'
     : searchParams?.error === 'pix_cartao'       ? 'Você já tem uma assinatura ativa no cartão. Para mudar de plano, use o upgrade em Perfil → Configurações.'
     : searchParams?.error === 'pix_indisponivel' ? 'O Pix está indisponível no momento. Tente novamente mais tarde ou assine com cartão.'

@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
   if (!profile?.is_admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   const { key, value } = await req.json()
-  if (!key || value === undefined) {
+  if (key !== 'next_post_at' || value === undefined) {
     return NextResponse.json({ error: 'Missing key or value' }, { status: 400 })
   }
 

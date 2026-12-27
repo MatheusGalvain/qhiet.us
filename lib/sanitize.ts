@@ -18,8 +18,22 @@ const ALLOWED_ATTRS: Record<string, string[]> = {
   p:    ['class'],
 }
 
+/** Só http(s), mailto, âncora e caminho interno. Decodifica antes de olhar,
+ *  porque o navegador lê &#106;avascript: como javascript: */
+function linkSeguro(valor: string): boolean {
+  const v = valor
+    .replace(/&#x([0-9a-f]+);?/gi, (_, n) => String.fromCodePoint(Math.min(parseInt(n, 16), 0x10ffff)))
+    .replace(/&#(\d+);?/g, (_, n) => String.fromCodePoint(Math.min(parseInt(n, 10), 0x10ffff)))
+    .replace(/&(tab|newline);?/gi, '').replace(/&colon;?/gi, ':')
+    .replace(/[\u0000-\u0020\u007f-\u009f\u200b-\u200f\u2028\u2029]/g, '')
+  return /^(https?:\/\/|mailto:|#|\/(?!\/))/i.test(v)
+}
+
 export function sanitizeHtml(html: string | null | undefined): string {
   if (!html) return ''
+
+  // Tag aberta sem fechar no fim do texto também seria lida pelo navegador
+  html = html.replace(/<[a-z\/!][^>]*$/i, '')
 
   // 1. Remove <script> and <style> blocks entirely (including content)
   let clean = html
@@ -48,7 +62,7 @@ export function sanitizeHtml(html: string | null | undefined): string {
     // Extract and filter attributes
     const attrMatches = [...match.matchAll(/(\w[\w-]*)=["']([^"']*)["']/g)]
     const safeAttrs = attrMatches
-      .filter(([, name]) => allowed.includes(name.toLowerCase()))
+      .filter(([, name, value]) => allowed.includes(name.toLowerCase()) && (name.toLowerCase() !== 'href' || linkSeguro(value)))
       .map(([, name, value]) => {
         // Force rel="noopener noreferrer" on external links
         if (lowerTag === 'a' && name === 'href' && value.startsWith('http')) {

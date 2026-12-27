@@ -1,3 +1,4 @@
+import { exigirAdmin } from '@/lib/admin'
 import { redirect } from 'next/navigation'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import Link from 'next/link'
@@ -26,6 +27,7 @@ async function getData() {
 }
 
 export default async function BibliotecaCategoriasPage() {
+  await exigirAdmin()
   const { categorias } = await getData()
 
   return (

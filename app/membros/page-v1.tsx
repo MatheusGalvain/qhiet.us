@@ -122,9 +122,9 @@ const COMPARE_ROWS = [
   { label: 'Leitor PDF inline',          profano: false, iniciado: false, adepto: true,  acervo: true  },
 ]
 
-export default async function MembrosPage({ searchParams }: { searchParams: { error?: string; detail?: string } }) {
+export default async function MembrosPage({ searchParams }: { searchParams: { error?: string } }) {
   const { transmissoesCount, currentPlan, activePlans, pixPlans, isLoggedIn } = await getStats()
-  const stripeError = searchParams?.error === 'stripe' ? (searchParams?.detail ?? 'Erro ao processar pagamento.') : null
+  const stripeError = searchParams?.error === 'stripe' ? 'Não conseguimos abrir o pagamento agora. Tente de novo em instantes.' : null
   const configError = searchParams?.error === 'config'
   const pixError =
     searchParams?.error === 'pix_cartao'

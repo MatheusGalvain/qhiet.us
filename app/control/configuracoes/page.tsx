@@ -1,3 +1,4 @@
+import { exigirAdmin } from '@/lib/admin'
 import { createServiceClient } from '@/lib/supabase/server'
 import ConfiguracoesForm from '@/components/admin/ConfiguracoesForm'
 
@@ -16,6 +17,7 @@ async function getSettings() {
 }
 
 export default async function ConfiguracoesPage() {
+  await exigirAdmin()
   const settings = await getSettings()
   const nextPostAt: string = settings['next_post_at'] ?? ''
 

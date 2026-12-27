@@ -1,9 +1,11 @@
+import { exigirAdmin } from '@/lib/admin'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getRank } from '@/types'
 
 export const revalidate = 0
 
 export default async function AdminMembrosPage() {
+  await exigirAdmin()
   const supabase = createServiceClient()
   const { data: profiles } = await supabase
     .from('profiles')

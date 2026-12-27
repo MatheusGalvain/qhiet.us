@@ -33,14 +33,14 @@ async function getData(page: number) {
 
   // Auto-create profile if it doesn't exist (e.g. trigger not fired, or first login)
   if (!profile) {
-    const { data: created, error: createError } = await supabase
+    const { data: created, error: createError } = await createServiceClient()
       .from('profiles')
       .upsert({
         id:    user.id,
         email: user.email ?? '',
         name:  user.user_metadata?.name ?? (user.email ?? 'Usuário').split('@')[0],
         plan:  'profano', // Always start unpaid — Stripe webhook sets actual plan
-      }, { onConflict: 'id' })
+      }, { onConflict: 'id', ignoreDuplicates: false })
       .select()
       .single()
 

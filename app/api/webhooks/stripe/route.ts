@@ -45,6 +45,7 @@ async function mergePlanForCustomer(
   supabase: ReturnType<typeof createServiceClient>,
   customerId: string,
   newPlan: Plan,
+  planoAnterior?: Plan,
 ) {
   const { data: profileData } = await supabase
     .from('profiles').select('plan, plans').eq('stripe_customer_id', customerId).single()
@@ -53,7 +54,7 @@ async function mergePlanForCustomer(
   const currentPlans = resolvePlans(
     (profileData as any)?.plans as string[] | null,
     (profileData as any)?.plan as Plan | null,
-  )
+  ).filter(p => p !== planoAnterior) // troca de plano: o antigo sai
   const mergedPlans = addPlan(currentPlans, newPlan)
 
   const primaryPlan: Plan =
@@ -71,13 +72,19 @@ async function mergePlanForCustomer(
     .eq('stripe_customer_id', customerId)
 }
 
+/** Status da Stripe em que a assinatura dá acesso */
+const VALENDO = ['active', 'trialing']
+
 export async function POST(request: NextRequest) {
   const body = await request.text()
-  const sig = request.headers.get('stripe-signature')!
+  const sig = request.headers.get('stripe-signature')
+  if (!sig || !process.env.STRIPE_WEBHOOK_SECRET) {
+    return NextResponse.json({ error: 'Webhook signature invalid' }, { status: 400 })
+  }
 
   let event: Stripe.Event
   try {
-    event = stripe.webhooks.constructEvent(body, sig, process.env.STRIPE_WEBHOOK_SECRET!)
+    event = stripe.webhooks.constructEvent(body, sig, process.env.STRIPE_WEBHOOK_SECRET)
   } catch (err) {
     return NextResponse.json({ error: 'Webhook signature invalid' }, { status: 400 })
   }
@@ -132,12 +139,16 @@ export async function POST(request: NextRequest) {
     case 'customer.subscription.updated': {
       // Handle plan change (e.g. upgrade from Iniciado to Adepto via Stripe portal)
       const subscription = event.data.object as Stripe.Subscription
+      // Pagamento pendente ou recusado não libera nada. Quem já tinha acesso só perde no cancelamento.
+      if (!VALENDO.includes(subscription.status)) break
       const customerId = subscription.customer as string
       const priceId = subscription.items.data[0]?.price?.id
       const newPlan = priceId ? (PRICE_TO_PLAN[priceId] ?? 'iniciado') : 'iniciado'
 
       // Use mergePlanForCustomer so plans[] stays in sync
-      await mergePlanForCustomer(supabase, customerId, newPlan)
+      const precoAntigo = (event.data.previous_attributes as any)?.items?.data?.[0]?.price?.id
+      const planoAntigo = precoAntigo && precoAntigo !== priceId ? PRICE_TO_PLAN[precoAntigo] : undefined
+      await mergePlanForCustomer(supabase, customerId, newPlan, planoAntigo !== newPlan ? planoAntigo : undefined)
       break
     }
 
@@ -187,6 +198,7 @@ export async function POST(request: NextRequest) {
         // Re-fetch subscription to get the current price/plan
         try {
           const sub = await stripe.subscriptions.retrieve(subscriptionId)
+          if (!VALENDO.includes(sub.status)) break
           const customerId = sub.customer as string
           const priceId = sub.items.data[0]?.price?.id
           const plan = priceId ? (PRICE_TO_PLAN[priceId] ?? 'iniciado') : 'iniciado'

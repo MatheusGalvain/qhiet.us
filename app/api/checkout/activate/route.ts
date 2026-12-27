@@ -23,7 +23,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { stripe } from '@/lib/stripe/client'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
-import { addPlan, resolvePlans } from '@/lib/plans'
+import { PRICE_TO_PLAN, addPlan, resolvePlans } from '@/lib/plans'
 import type { Plan } from '@/lib/plans'
 import { sendWelcomeEmail } from '@/lib/resend/client'
 import { grantPixPass, isPixSession } from '@/lib/pix'
@@ -74,11 +74,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, plan: session.metadata?.plan })
     }
 
-    // ── 4. Determinar novo plano ──────────────────────────────────────────
-    const planRaw = session.metadata?.plan ?? 'iniciado'
-    const newPlan: ValidPlan = VALID_PLANS.includes(planRaw as ValidPlan)
-      ? (planRaw as ValidPlan)
-      : 'iniciado'
+    // ── 4. A assinatura ainda está valendo? ───────────────────────────────
+    // Sem isso, o link de sucesso de uma compra antiga reativaria um plano cancelado.
+    const assinatura = session.subscription
+      ? await stripe.subscriptions.retrieve(session.subscription as string)
+      : null
+    if (!assinatura || !['active', 'trialing'].includes(assinatura.status)) {
+      return NextResponse.json({ error: 'Esta assinatura não está mais ativa.' }, { status: 409 })
+    }
+    // Vale o plano que está na Stripe agora, não o do momento da compra
+    const planRaw = PRICE_TO_PLAN[assinatura.items.data[0]?.price?.id ?? ''] ?? session.metadata?.plan
+    if (!VALID_PLANS.includes(planRaw as ValidPlan)) {
+      return NextResponse.json({ error: 'Plano desconhecido. Fale com o suporte.' }, { status: 409 })
+    }
+    const newPlan = planRaw as ValidPlan
 
     // ── 5. Buscar planos actuais do perfil ────────────────────────────────
     const service = createServiceClient()
@@ -141,6 +150,6 @@ export async function POST(request: NextRequest) {
 
   } catch (err: any) {
     console.error('[activate] Unexpected error:', err)
-    return NextResponse.json({ error: err.message ?? 'Erro interno' }, { status: 500 })
+    return NextResponse.json({ error: 'Não conseguimos confirmar o pagamento agora. Atualize a página em instantes.' }, { status: 500 })
   }
 }

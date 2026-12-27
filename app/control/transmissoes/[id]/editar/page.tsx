@@ -1,3 +1,4 @@
+import { exigirAdmin } from '@/lib/admin'
 import { createServiceClient } from '@/lib/supabase/server'
 import TransmissaoForm from '@/components/admin/TransmissaoForm'
 import QuizEditor from '@/components/admin/QuizEditor'
@@ -7,6 +8,7 @@ import { notFound } from 'next/navigation'
 export const revalidate = 0
 
 export default async function EditarTransmissaoPage({ params }: { params: { id: string } }) {
+  await exigirAdmin()
   const supabase = createServiceClient()
 
   const [{ data: transmissao }, { data: quiz }] = await Promise.all([

@@ -1,29 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server'
 import OpenAI from 'openai'
-import { createClient } from '@/lib/supabase/server'
+import { adminAtual } from '@/lib/admin'
+import { createServiceClient } from '@/lib/supabase/server'
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
 
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createClient()
-
-    // Check auth
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-    // Check subscriber
-    const { data: profile } = await supabase
-      .from('profiles').select('is_subscriber').eq('id', user.id).single()
-    if (!profile?.is_subscriber) {
-      return NextResponse.json({ error: 'Subscribers only' }, { status: 403 })
-    }
+    // Só o painel usa esta rota, e cada chamada custa dinheiro na OpenAI
+    if (!(await adminAtual())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    const supabase = createServiceClient()
 
     const { transmissaoId } = await request.json()
 
     // Check if quiz already exists
     const { data: existing } = await supabase
-      .from('quizzes').select('*').eq('transmissao_id', transmissaoId).single()
+      .from('quizzes').select('*').eq('transmissao_id', transmissaoId).maybeSingle()
     if (existing) return NextResponse.json(existing)
 
     // Fetch article content
@@ -39,6 +30,7 @@ export async function POST(request: NextRequest) {
       .slice(0, 3000)
 
     // Generate quiz via OpenAI
+    const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
     const completion = await openai.chat.completions.create({
       model: 'gpt-4o-mini',
       messages: [

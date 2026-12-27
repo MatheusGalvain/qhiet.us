@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { ehUuid, erroInterno } from '@/lib/seguranca'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 
 // POST — marca uma transmissão como concluída e verifica se a trilha foi completada
@@ -9,8 +10,8 @@ export async function POST(request: NextRequest) {
 
   const service = createServiceClient()
 
-  const { trail_id, transmissao_id } = await request.json()
-  if (!trail_id || !transmissao_id) {
+  const { trail_id, transmissao_id } = await request.json().catch(() => ({}))
+  if (!ehUuid(trail_id) || !ehUuid(transmissao_id)) {
     return NextResponse.json({ error: 'trail_id e transmissao_id são obrigatórios.' }, { status: 400 })
   }
 
@@ -39,6 +40,11 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  // A transmissão precisa ser desta trilha, senão daria para completar com itens de outra
+  const { data: daTrilha } = await service
+    .from('trail_transmissoes').select('id').eq('id', transmissao_id).eq('trail_id', trail_id).maybeSingle()
+  if (!daTrilha) return NextResponse.json({ error: 'Transmissão não encontrada nesta trilha.' }, { status: 404 })
+
   // Registra progresso (ignora se já existe — UNIQUE constraint)
   const { error: progressError } = await service
     .from('user_trail_progress')
@@ -47,7 +53,7 @@ export async function POST(request: NextRequest) {
       { onConflict: 'user_id,trail_id,transmissao_id' }
     )
 
-  if (progressError) return NextResponse.json({ error: progressError.message }, { status: 500 })
+  if (progressError) return erroInterno('trilhas/progress', progressError)
 
   // Busca todas as transmissões da trilha
   const { data: allTx } = await service
@@ -85,10 +91,11 @@ export async function POST(request: NextRequest) {
   const xpReward = trail.xp_reward ?? 500
   const categories: string[] = trail.categories ?? []
 
-  // Registra conclusão
-  await service
+  // Registra conclusão. Se duas chamadas chegarem juntas, só a primeira passa e ganha XP
+  const { error: conclusaoError } = await service
     .from('user_trail_completions')
     .insert({ user_id: user.id, trail_id, xp_earned: xpReward })
+  if (conclusaoError) return NextResponse.json({ completed: true, xp_earned: 0, already_completed: true })
 
   // Atualiza XP no perfil — busca dados atuais
   const { data: profile } = await service

@@ -26,7 +26,7 @@ export async function DELETE(request: NextRequest) {
     // ── 2. Load profile — block admins unconditionally ───────────────────
     const { data: profile } = await supabase
       .from('profiles')
-      .select('is_admin, email, is_subscriber, stripe_customer_id')
+      .select('is_admin, email, stripe_customer_id, stripe_subscription_id')
       .eq('id', user.id)
       .single()
 
@@ -53,26 +53,34 @@ export async function DELETE(request: NextRequest) {
       )
     }
 
-    // ── 4. Cancel Stripe subscription before deleting (best-effort) ──────
-    if (profile.is_subscriber && profile.stripe_customer_id) {
+    // ── 4. Cancela a cobrança antes de excluir ───────────────────────────
+    // Se a Stripe falhar, a exclusão para: apagar a conta agora deixaria a
+    // pessoa sendo cobrada sem ter onde cancelar.
+    if (profile.stripe_customer_id) {
       try {
         const { stripe } = await import('@/lib/stripe/client')
         const subscriptions = await stripe.subscriptions.list({
           customer: profile.stripe_customer_id,
-          status: 'active',
-          limit: 5,
+          status: 'all',
+          limit: 100,
         })
         for (const sub of subscriptions.data) {
-          await stripe.subscriptions.cancel(sub.id)
+          if (!['canceled', 'incomplete_expired'].includes(sub.status)) await stripe.subscriptions.cancel(sub.id)
         }
-      } catch (stripeErr) {
-        // Log but don't block deletion — account should still be removed
-        console.error('[delete-account] Stripe cancel failed:', stripeErr)
+      } catch (stripeErr: any) {
+        // Cliente que não existe neste ambiente não tem o que cancelar
+        if (stripeErr?.code !== 'resource_missing') {
+          console.error('[delete-account] Stripe cancel failed:', stripeErr)
+          return NextResponse.json(
+            { error: 'Não conseguimos cancelar sua assinatura agora, então a conta não foi excluída. Tente de novo em instantes ou fale com o suporte.' },
+            { status: 502 }
+          )
+        }
       }
     }
 
     // ── 5. Delete all user data using service role ────────────────────────
-    // Order matters: child rows first, then auth user
+    // O resto (trilhas, grimório, progresso de livros, Pix) cai junto pelo banco
     const service = createServiceClient()
 
     await Promise.all([

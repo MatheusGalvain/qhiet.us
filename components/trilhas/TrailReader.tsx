@@ -130,6 +130,7 @@ export default function TrailReader({
       if (line.startsWith('---'))  return <hr key={i} style={{ border: 'none', borderTop: '1px solid var(--faint)', margin: '24px 0' }} />
       if (line.trim() === '')      return <div key={i} style={{ height: 12 }} />
       const formatted = line
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
         .replace(/\*\*(.+?)\*\*/g, '<strong style="color:var(--cream)">$1</strong>')
         .replace(/\*(.+?)\*/g, '<em>$1</em>')
         .replace(/`(.+?)`/g, '<code style="fontFamily:monospace;background:rgba(255,255,255,0.06);padding:1px 6px;fontSize:13px">$1</code>')

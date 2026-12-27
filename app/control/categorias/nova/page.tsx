@@ -1,7 +1,9 @@
+import { exigirAdmin } from '@/lib/admin'
 import CategoryForm from '@/components/admin/CategoryForm'
 import Link from 'next/link'
 
-export default function NovaCategoriaPage() {
+export default async function NovaCategoriaPage() {
+  await exigirAdmin()
   return (
     <div>
       <div style={{ marginBottom: 40 }}>

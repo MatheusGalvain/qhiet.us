@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { erroInterno } from '@/lib/seguranca'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 
 export async function POST(req: NextRequest) {
@@ -6,8 +7,8 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
 
-  const { name } = await req.json()
-  const trimmed = (name ?? '').trim()
+  const body = await req.json().catch(() => ({}))
+  const trimmed = typeof body.name === 'string' ? body.name.trim() : ''
 
   if (trimmed.length < 2)
     return NextResponse.json({ error: 'Nome deve ter ao menos 2 caracteres.' }, { status: 400 })
@@ -21,7 +22,7 @@ export async function POST(req: NextRequest) {
     .update({ name: trimmed })
     .eq('id', user.id)
 
-  if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 })
+  if (dbError) return erroInterno('profile/name', dbError)
 
   return NextResponse.json({ ok: true, name: trimmed })
 }

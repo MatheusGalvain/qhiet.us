@@ -1,91 +1,146 @@
 import type { Metadata } from 'next'
-import LegalLayout, { LegalH2, LegalP, LegalUL, LegalLI, S } from '@/components/legal/LegalLayout'
+import Documento, { Email, type Secao } from '@/components/legal/Documento'
+import { MudarCookies } from '@/components/layout/Cookies'
+import s from '@/components/legal/legal.module.css'
 
 export const metadata: Metadata = {
   title: 'Política de Privacidade',
-  description: 'Como o QHIETHUS coleta, usa e protege seus dados pessoais, em conformidade com a LGPD.',
+  description: 'Quais dados o QHIETHUS guarda, para quê, com quem divide e como você pode apagar tudo.',
 }
+
+const SECOES: Secao[] = [
+  {
+    id: 'dados', titulo: 'Quais dados guardamos',
+    corpo: (
+      <dl>
+        <dt>Cadastro</dt>
+        <dd>Nome, e-mail e senha. A senha fica embaralhada por criptografia: nem nós conseguimos lê-la.</dd>
+        <dt>Perfil público</dt>
+        <dd>Seu nick, se você criar um.</dd>
+        <dt>Uso do portal</dt>
+        <dd>Transmissões lidas, quizzes, XP, trilhas, página em que parou em cada livro e o que você escreve no Grimório.</dd>
+        <dt>Assinatura</dt>
+        <dd>Plano, datas e os códigos que ligam sua conta ao pagamento. O número do cartão vai direto para a Stripe e nunca passa por nós.</dd>
+        <dt>Mensagens</dt>
+        <dd>O que você envia pelo Fale conosco ou por e-mail.</dd>
+        <dt>Registros técnicos</dt>
+        <dd>Endereço IP, navegador, data e hora de acesso.</dd>
+      </dl>
+    ),
+  },
+  {
+    id: 'motivos', titulo: 'Para que usamos',
+    corpo: (
+      <ul>
+        <li><strong>Para cumprir o combinado com você:</strong> abrir sua conta, liberar o plano, guardar seu progresso e cobrar a assinatura.</li>
+        <li><strong>Para cumprir a lei:</strong> guardar registros de acesso e documentos fiscais.</li>
+        <li><strong>Para proteger o portal:</strong> evitar fraude e invasão. É nosso interesse legítimo, e seu também.</li>
+        <li><strong>Com a sua permissão:</strong> medir a audiência com o Google Analytics. Você pode recusar.</li>
+      </ul>
+    ),
+  },
+  {
+    id: 'publico', titulo: 'O que os outros veem',
+    corpo: (
+      <>
+        <p>Quem junta mais de 30 XP pode aparecer no ranking, que é aberto a qualquer visitante. Ele mostra seu <strong>nick</strong>, seu XP e seu domínio favorito. Se você não tiver nick, mostra o <strong>nome</strong> do cadastro.</p>
+        <p>Se não quiser usar seu nome ali, crie um nick no perfil. Suas anotações, leituras e seu e-mail não são públicos.</p>
+      </>
+    ),
+  },
+  {
+    id: 'empresas', titulo: 'Com quem dividimos',
+    corpo: (
+      <>
+        <p>Não vendemos nem alugamos dados. Usamos estas empresas para o portal funcionar, e cada uma recebe só o que precisa:</p>
+        <ul>
+          <li><strong>Supabase:</strong> banco de dados e login.</li>
+          <li><strong>Vercel:</strong> hospedagem do site e contagem de visitas sem cookies.</li>
+          <li><strong>Stripe:</strong> pagamentos no cartão e no Pix.</li>
+          <li><strong>Cloudflare:</strong> armazenamento dos livros.</li>
+          <li><strong>Resend e Google (Gmail):</strong> envio de e-mails.</li>
+          <li><strong>Google Fonts:</strong> as fontes do site. O Google recebe seu IP ao entregá-las.</li>
+          <li><strong>Google Analytics:</strong> só se você aceitar os cookies.</li>
+        </ul>
+        <p>Algumas dessas empresas guardam dados fora do Brasil. Também entregamos dados quando a Justiça ou a lei obriga.</p>
+      </>
+    ),
+  },
+  {
+    id: 'prazos', titulo: 'Por quanto tempo',
+    corpo: (
+      <ul>
+        <li><strong>Conta, progresso e Grimório:</strong> enquanto a conta existir.</li>
+        <li><strong>Conta excluída:</strong> apagamos na hora. Cópias de segurança podem levar até 30 dias para sumir.</li>
+        <li><strong>Registros de acesso:</strong> pelo menos 6 meses, quando o Marco Civil da Internet exige.</li>
+        <li><strong>Pagamentos:</strong> pelo prazo que a lei fiscal exige, em regra 5 anos, mesmo depois da exclusão da conta.</li>
+      </ul>
+    ),
+  },
+  {
+    id: 'direitos', titulo: 'Seus direitos',
+    corpo: (
+      <>
+        <p>A Lei Geral de Proteção de Dados (LGPD) garante que você possa:</p>
+        <ul>
+          <li>saber se temos dados seus e receber uma cópia;</li>
+          <li>corrigir o que estiver errado;</li>
+          <li>apagar seus dados ou levá-los para outro serviço;</li>
+          <li>saber com quem dividimos;</li>
+          <li>voltar atrás em uma permissão;</li>
+          <li>se opor a um uso que considere irregular.</li>
+        </ul>
+        <p>Para excluir a conta, vá em <strong>Perfil → Configurações → Excluir conta</strong>. Para o resto, escreva para <Email />, que é nosso canal de privacidade. Podemos pedir uma confirmação de que é você mesmo.</p>
+        <p>Se não resolvermos, você pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).</p>
+      </>
+    ),
+  },
+  {
+    id: 'cookies', titulo: 'Cookies',
+    corpo: (
+      <>
+        <ul>
+          <li><strong>Necessários:</strong> mantêm você conectado e lembram suas escolhas, como o modo claro da leitura. Sem eles o portal não funciona.</li>
+          <li><strong>De audiência:</strong> do Google Analytics. Só são usados se você aceitar.</li>
+        </ul>
+        <p>Não usamos cookies de publicidade.</p>
+        <MudarCookies className={s.botao} />
+      </>
+    ),
+  },
+  {
+    id: 'seguranca', titulo: 'Como protegemos',
+    corpo: (
+      <>
+        <p>Os dados viajam e ficam guardados com criptografia. Cada conta só acessa o que é dela, e o painel de administração é restrito.</p>
+        <p>Nenhum sistema é totalmente à prova de falhas. Se um incidente puder causar risco ou dano relevante a você, avisaremos você e a ANPD, como manda a lei.</p>
+      </>
+    ),
+  },
+  {
+    id: 'menores', titulo: 'Menores de idade',
+    corpo: <p>O QHIETHUS é para maiores de 18 anos e não coleta dados de crianças e adolescentes de propósito. Se você souber de uma conta de menor, escreva para <Email /> e nós a removeremos.</p>,
+  },
+  {
+    id: 'mudancas', titulo: 'Se esta política mudar',
+    corpo: <p>A data no topo mostra a versão atual. Mudança importante será avisada por e-mail antes de valer. Se ela depender da sua permissão, pediremos de novo.</p>,
+  },
+]
 
 export default function PoliticaPrivacidadePage() {
   return (
-    <LegalLayout
-      label="Política de Privacidade"
-      title="POLÍTICA DE PRIVACIDADE"
-      date="Última atualização: Março de 2026"
-      intro="O QHIETHUS respeita sua privacidade. Este documento explica de forma clara quais dados coletamos, como os utilizamos, e quais são seus direitos como titular. Estamos em conformidade com a Lei Geral de Proteção de Dados (LGPD — Lei nº 13.709/2018)."
-    >
-
-      <LegalH2>Quem somos</LegalH2>
-      <LegalP>
-        O QHIETHUS é um portal de conhecimento ocultista operado como pessoa jurídica brasileira.
-        Para dúvidas sobre privacidade, entre em contato pelo e-mail{' '}
-        <S>suporteqhiethus@gmail.com</S>.
-      </LegalP>
-
-      <LegalH2>Quais dados coletamos</LegalH2>
-      <LegalP>Coletamos apenas os dados necessários para o funcionamento do portal:</LegalP>
-      <LegalUL>
-        <LegalLI><S>Dados de cadastro:</S> nome e endereço de e-mail fornecidos no momento do registro.</LegalLI>
-        <LegalLI><S>Dados de uso:</S> histórico de leituras, XP acumulado, rank, progresso nas categorias, progresso de leitura na Biblioteca (página atual por livro) e anotações pessoais do Grimório.</LegalLI>
-        <LegalLI><S>Dados de pagamento:</S> processados integralmente pelo Stripe. Não armazenamos dados de cartão de crédito.</LegalLI>
-        <LegalLI><S>Dados técnicos:</S> endereço IP, tipo de navegador e dados de sessão para segurança e funcionamento do sistema.</LegalLI>
-      </LegalUL>
-
-      <LegalH2>Como utilizamos seus dados</LegalH2>
-      <LegalUL>
-        <LegalLI>Para autenticar seu acesso ao portal.</LegalLI>
-        <LegalLI>Para calcular e exibir seu XP, rank e histórico de leitura.</LegalLI>
-        <LegalLI>Para enviar o livro mensal.</LegalLI>
-        <LegalLI>Para processar e gerenciar sua assinatura.</LegalLI>
-        <LegalLI>Para melhorar o conteúdo e a experiência do portal.</LegalLI>
-      </LegalUL>
-      <LegalP>Não vendemos, alugamos ou compartilhamos seus dados com terceiros para fins de marketing.</LegalP>
-
-      <LegalH2>Por quanto tempo guardamos seus dados</LegalH2>
-      <LegalUL>
-        <LegalLI>Dados de conta: enquanto sua conta estiver ativa.</LegalLI>
-        <LegalLI>Histórico de leitura e XP: enquanto sua conta existir.</LegalLI>
-        <LegalLI>Dados de pagamento: conforme exigido pela legislação fiscal brasileira (5 anos).</LegalLI>
-        <LegalLI>Após exclusão da conta: os dados são removidos em até 30 dias, exceto os exigidos por lei.</LegalLI>
-      </LegalUL>
-
-      <LegalH2>Seus direitos</LegalH2>
-      <LegalP>Como titular dos dados, você tem direito a:</LegalP>
-      <LegalUL>
-        <LegalLI>Confirmar a existência de tratamento dos seus dados.</LegalLI>
-        <LegalLI>Acessar seus dados a qualquer momento.</LegalLI>
-        <LegalLI>Corrigir dados incompletos, inexatos ou desatualizados.</LegalLI>
-        <LegalLI>Solicitar a exclusão dos seus dados.</LegalLI>
-        <LegalLI>Revogar o consentimento para uso dos dados.</LegalLI>
-        <LegalLI>Portabilidade dos seus dados.</LegalLI>
-      </LegalUL>
-      <LegalP>
-        Para exercer qualquer desses direitos, entre em contato:{' '}
-        <S>suporteqhiethus@gmail.com</S>.
-      </LegalP>
-
-      <LegalH2>Cookies</LegalH2>
-      <LegalP>
-        Utilizamos cookies essenciais para manter sua sessão ativa e garantir o funcionamento
-        do portal. Não utilizamos cookies de rastreamento ou publicidade.
-      </LegalP>
-
-      <LegalH2>Segurança</LegalH2>
-      <LegalP>
-        Seus dados são armazenados com criptografia em repouso e em trânsito. O acesso aos
-        dados é restrito e monitorado. Utilizamos autenticação segura via Supabase Auth.
-      </LegalP>
-
-      <LegalH2>Alterações nesta política</LegalH2>
-      <LegalP>
-        Podemos atualizar esta política periodicamente. Em caso de mudanças relevantes,
-        notificaremos por e-mail. O uso continuado do portal após as mudanças constitui
-        aceite da nova política.
-      </LegalP>
-
-      <LegalH2>Contato</LegalH2>
-      <LegalP>Dúvidas sobre privacidade: <S>suporteqhiethus@gmail.com</S></LegalP>
-
-    </LegalLayout>
+    <Documento
+      atual="/politica-de-privacidade"
+      titulo="Privacidade"
+      intro="Quais dados o QHIETHUS guarda, para quê, com quem divide e como você pode apagar tudo."
+      resumo={[
+        <>Guardamos <strong>só o necessário</strong> para sua conta, sua leitura e sua assinatura.</>,
+        <><strong>Não vendemos</strong> seus dados e não usamos publicidade.</>,
+        <>Os dados do cartão ficam <strong>com a Stripe</strong>, nunca conosco.</>,
+        <>O Google Analytics só funciona <strong>se você aceitar</strong>.</>,
+        <>Você pode <strong>excluir sua conta</strong> pelo perfil a qualquer momento.</>,
+      ]}
+      secoes={SECOES}
+    />
   )
 }

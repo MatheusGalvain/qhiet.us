@@ -1,3 +1,4 @@
+import { exigirAdmin } from '@/lib/admin'
 import { notFound } from 'next/navigation'
 import { createServiceClient } from '@/lib/supabase/server'
 import { CATEGORY_META } from '@/types'
@@ -52,6 +53,7 @@ async function getData(slug: string) {
 }
 
 export default async function AdminCategoryEditorPage({ params }: PageProps) {
+  await exigirAdmin()
   const data = await getData(params.slug)
   if (!data) notFound()
 

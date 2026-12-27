@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { ehUuid, erroInterno } from '@/lib/seguranca'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { canAccessAny, resolvePlans } from '@/lib/plans'
 
@@ -13,12 +14,12 @@ export async function PUT(request: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const service = createServiceClient()
-  const body    = await request.json()
+  const body    = await request.json().catch(() => ({}))
 
   const trail_id: string | null = body.trail_id ?? null
-  const content: string = (body.content ?? '').slice(0, PER_TX_LIMIT)
+  const content: string = (typeof body.content === 'string' ? body.content : '').slice(0, PER_TX_LIMIT)
 
-  if (!trail_id) {
+  if (!ehUuid(trail_id)) {
     return NextResponse.json({ error: 'trail_id obrigatório.' }, { status: 400 })
   }
 
@@ -57,8 +58,7 @@ export async function PUT(request: NextRequest) {
   }
 
   if (dbError) {
-    console.error('[grimorio PUT]', dbError)
-    return NextResponse.json({ error: dbError.message }, { status: 500 })
+    return erroInterno('grimorio', dbError)
   }
 
   return NextResponse.json({ success: true, chars_used: content.length, limit: PER_TX_LIMIT })
@@ -73,7 +73,7 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url)
   const trail_id = searchParams.get('trail_id')
-  if (!trail_id) return NextResponse.json({ error: 'trail_id obrigatório.' }, { status: 400 })
+  if (!ehUuid(trail_id)) return NextResponse.json({ error: 'trail_id obrigatório.' }, { status: 400 })
 
   const service = createServiceClient()
 

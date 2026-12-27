@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { ehUuid, erroInterno, numeroDePagina } from '@/lib/seguranca'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { canAccessAny, resolvePlans } from '@/lib/plans'
 
@@ -17,10 +18,11 @@ export async function POST(
     return NextResponse.json({ error: 'Plan required' }, { status: 403 })
   }
 
-  const body = await request.json()
-  const { current_page, total_pages } = body
+  const body = await request.json().catch(() => ({}))
+  const current_page = numeroDePagina(body.current_page)
+  const total_pages  = numeroDePagina(body.total_pages)
 
-  if (typeof current_page !== 'number' || typeof total_pages !== 'number') {
+  if (current_page === null || total_pages === null || !ehUuid(params.id)) {
     return NextResponse.json({ error: 'Invalid body' }, { status: 400 })
   }
 
@@ -35,7 +37,7 @@ export async function POST(
       last_read_at: new Date().toISOString(),
     }, { onConflict: 'user_id,book_id' })
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return erroInterno('biblioteca/progress', error)
   return NextResponse.json({ ok: true })
 }
 
@@ -55,7 +57,7 @@ export async function DELETE(
     .eq('user_id', user.id)
     .eq('book_id', params.id)
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return erroInterno('biblioteca/progress', error)
   return NextResponse.json({ ok: true })
 }
 

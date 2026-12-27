@@ -1,0 +1,7 @@
+.aviso { position: fixed; z-index: 300; left: 24px; bottom: 24px; width: min(440px, calc(100vw - 48px)); padding: 20px 22px; border: 1px solid #6d675f; background: #0f0d0b; font-family: var(--font-body-article); font-size: 16px; line-height: 1.5; color: var(--cream); }
+.aviso a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.aviso div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+.aviso button { min-height: 46px; border: 1px solid var(--cream); background: none; color: var(--cream); font-family: var(--font-mono); font-size: 14px; cursor: pointer; }
+.aviso :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+@media (hover: hover) { .aviso button:hover { background: var(--cream); color: #0f0d0b; } }
+@media (max-width: 640px) { .aviso { left: 0; bottom: 0; width: 100%; padding: 18px 20px calc(18px + env(safe-area-inset-bottom, 0px)); border-width: 1px 0 0; } }

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { canAccessAny, resolvePlans } from '@/lib/plans'
-import { r2, R2_BUCKET } from '@/lib/r2'
-import { GetObjectCommand } from '@aws-sdk/client-s3'
+import { enviarPdf } from '@/lib/r2'
+import { ehUuid } from '@/lib/seguranca'
 
 /**
  * Proxy que faz stream de um livro mensal (monthly_books) direto do R2.
@@ -13,6 +13,8 @@ export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  if (!ehUuid(params.id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+
   const supabase = await createClient()
   const service  = createServiceClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -54,32 +56,5 @@ export async function GET(
     return NextResponse.json({ error: 'File not configured' }, { status: 422 })
   }
 
-  // Stream do R2
-  const command = new GetObjectCommand({ Bucket: R2_BUCKET, Key: book.file_key })
-  const r2Res   = await r2.send(command)
-
-  if (!r2Res.Body) {
-    return NextResponse.json({ error: 'File not available' }, { status: 502 })
-  }
-
-  const nodeStream = r2Res.Body as any
-  const webStream  = new ReadableStream({
-    start(controller) {
-      nodeStream.on('data', (chunk: Buffer) => controller.enqueue(new Uint8Array(chunk)))
-      nodeStream.on('end', () => controller.close())
-      nodeStream.on('error', (err: Error) => controller.error(err))
-    },
-    cancel() { nodeStream.destroy?.() },
-  })
-
-  const headers: Record<string, string> = {
-    'Content-Type':  'application/pdf',
-    'Cache-Control': 'private, max-age=3600',
-    'Accept-Ranges': 'bytes',
-  }
-  if (r2Res.ContentLength) {
-    headers['Content-Length'] = String(r2Res.ContentLength)
-  }
-
-  return new NextResponse(webStream, { status: 200, headers })
+  return enviarPdf(book.file_key, request.headers.get('range'))
 }
