@@ -1,6 +1,6 @@
 import Link from 'next/link'
 
-export default function PaywallOverlay() {
+export default function PaywallOverlay({ slug }: { slug?: string }) {
   return (
     <div className="paywall-wrap">
       {/* Dense blurred text — visually fills the page behind the overlay */}
@@ -54,7 +54,7 @@ export default function PaywallOverlay() {
             <Link href="/membros" className="btn-primary">
               Consulte nossos planos →
             </Link>
-            <Link href="/login" className="btn-secondary">
+            <Link href={slug ? `/login?redirect=/artigo/${slug}` : '/login'} className="btn-secondary">
               Já sou assinante
             </Link>
           </div>

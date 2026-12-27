@@ -44,7 +44,7 @@ export default function ReadingCompleteButton({ transmissaoId, xpReward = 50 }: 
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) {
-      router.push('/login')
+      router.push(`/login?redirect=${encodeURIComponent(window.location.pathname)}`)
       return
     }
 

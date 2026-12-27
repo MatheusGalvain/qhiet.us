@@ -27,7 +27,7 @@
   .menuMarca { margin: 0 !important; padding: 0 16px !important; }
   .menuConta { grid-area: 1 / 2; padding: 0 16px !important; border: 0 !important; }
   .menuConta p { display: none; }
-  .menuConta a { margin: 0 !important; padding: 14px 0; }
+  .menuConta button { margin: 0 !important; padding: 14px 0 !important; }
   .menuLinks { grid-column: 1 / -1; min-width: 0; flex-direction: row !important; overflow-x: auto; padding: 10px 12px !important; }
   .menuLinks a { flex: none; min-height: 44px; }
   .duas, .previas { grid-template-columns: minmax(0, 1fr) !important; }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { destinoSeguro } from '@/lib/destino'
 import type { EmailOtpType } from '@supabase/supabase-js'
 
 export async function GET(request: NextRequest) {
@@ -11,7 +12,7 @@ export async function GET(request: NextRequest) {
   // 'redirect' is only set when the callback is called explicitly (e.g. password reset).
   // When coming from email confirmation (Supabase root redirect), there is no 'redirect'
   // param — in that case we send the user to /login.
-  const redirect   = searchParams.get('redirect') ?? '/login'
+  const redirect   = destinoSeguro(searchParams.get('redirect'), '/login')
 
   const supabase = await createClient()
 

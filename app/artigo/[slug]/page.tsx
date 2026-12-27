@@ -172,7 +172,7 @@ export default async function ArtigoPage({ params }: PageProps) {
               dangerouslySetInnerHTML={{ __html: sanitizeHtml(t.content) }}
             />
           ) : (
-            <PaywallOverlay />
+            <PaywallOverlay slug={t.slug} />
           )}
 
           {/* Marker: progress tracks up to this point */}

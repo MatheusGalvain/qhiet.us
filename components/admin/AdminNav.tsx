@@ -88,12 +88,14 @@ export default function AdminNav({ adminName, adminEmail }: Props) {
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: 12, letterSpacing: 1, color: 'var(--muted)' }}>
           {adminEmail}
         </p>
-        <Link
-          href="/api/auth/logout"
-          style={{ display: 'inline-block', marginTop: 12, fontFamily: 'var(--font-mono)', fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--muted)', textDecoration: 'none' }}
-        >
-          Sair →
-        </Link>
+        <form action="/api/auth/logout" method="POST">
+          <button
+            type="submit"
+            style={{ marginTop: 12, padding: 0, border: 0, background: 'none', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--muted)' }}
+          >
+            Sair →
+          </button>
+        </form>
       </div>
     </aside>
   )
