@@ -2,8 +2,12 @@
 
 import { useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import type { CamposVisuais } from '@/components/categorias/visual'
+import CategoryVisualEditor from './CategoryVisualEditor'
+import EnviarImagem from './EnviarImagem'
+import s from './control.module.css'
 
-interface TimelineItem { date: string; title: string }
+interface TimelineItem { date: string; title: string; desc?: string }
 interface FigureItem   { name: string; period: string; desc: string; symbol: string; image_url?: string }
 
 interface CategoryContent {
@@ -14,7 +18,7 @@ interface CategoryContent {
   figures:       FigureItem[]
 }
 
-interface CategoryMeta {
+interface CategoryMeta extends CamposVisuais {
   label:      string
   symbol:     string
   color:      string
@@ -87,12 +91,14 @@ export default function CategoryContentEditor({ slug, categoryId, initialContent
   const [editedSlug, setEditedSlug] = useState(slug)
   const [newTag, setNewTag] = useState('')
 
-  const updateMeta = <K extends keyof CategoryMeta>(k: K, v: CategoryMeta[K]) =>
+  const updateMeta = <K extends keyof CategoryMeta>(k: K, v: CategoryMeta[K]) => {
     setMeta(m => ({ ...m, [k]: v }))
+    setSaved(false)
+  }
 
   const addTag = () => {
-    const t = newTag.trim().toUpperCase()
-    if (t && !meta.tags.includes(t)) {
+    const t = newTag.trim()
+    if (t && !meta.tags.some(x => x.toLowerCase() === t.toLowerCase())) {
       updateMeta('tags', [...meta.tags, t])
     }
     setNewTag('')
@@ -138,6 +144,7 @@ export default function CategoryContentEditor({ slug, categoryId, initialContent
         const d = await metaRes.json()
         throw new Error(d.error ?? 'Erro ao salvar categoria')
       }
+      const { aviso } = await metaRes.json()
 
       // 2. Save content → category_content via server API (bypasses RLS)
       const contentPayload = { ...content, category: slugChanged ? editedSlug : slug }
@@ -150,6 +157,8 @@ export default function CategoryContentEditor({ slug, categoryId, initialContent
         const d = await contentRes.json()
         throw new Error(d.error ?? 'Erro ao salvar conteúdo')
       }
+
+      if (aviso) throw new Error(aviso)
 
       setSaved(true)
       router.refresh() // invalida o router cache para que a próxima visita busque dados frescos
@@ -168,7 +177,7 @@ export default function CategoryContentEditor({ slug, categoryId, initialContent
 
   /* ── Timeline helpers ── */
   const addTimelineItem = () =>
-    update('timeline', [...content.timeline, { date: '', title: '' }])
+    update('timeline', [...content.timeline, { date: '', title: '', desc: '' }])
 
   const updateTimeline = (i: number, field: keyof TimelineItem, val: string) =>
     update('timeline', content.timeline.map((item, idx) => idx === i ? { ...item, [field]: val } : item))
@@ -200,7 +209,7 @@ export default function CategoryContentEditor({ slug, categoryId, initialContent
   }
 
   return (
-    <div>
+    <div className={s.editor}>
 
       {/* ══════════════════════════════════════════
           CONFIGURAÇÕES DA CATEGORIA
@@ -227,7 +236,7 @@ export default function CategoryContentEditor({ slug, categoryId, initialContent
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
+        <div className={s.duas} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
           {/* Nome */}
           <div>
             <span style={labelStyle}>Nome</span>
@@ -274,19 +283,19 @@ export default function CategoryContentEditor({ slug, categoryId, initialContent
         <div style={{ marginTop: 20 }}>
           <span style={labelStyle}>Símbolo</span>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-            {PRESET_SYMBOLS.map(s => (
+            {PRESET_SYMBOLS.map(sim => (
               <button
-                key={s}
+                key={sim}
                 type="button"
-                onClick={() => updateMeta('symbol', s)}
+                onClick={() => updateMeta('symbol', sim)}
                 style={{
                   width: 38, height: 38,
-                  background: meta.symbol === s ? meta.color : 'var(--surface)',
-                  border: `1px solid ${meta.symbol === s ? meta.color : 'var(--faint)'}`,
-                  color: meta.symbol === s ? '#fff' : 'var(--cream)',
+                  background: meta.symbol === sim ? meta.color : 'var(--surface)',
+                  border: `1px solid ${meta.symbol === sim ? meta.color : 'var(--faint)'}`,
+                  color: meta.symbol === sim ? '#fff' : 'var(--cream)',
                   fontFamily: 'var(--font-mono)', fontSize: 18, cursor: 'pointer',
                 }}
-              >{s}</button>
+              >{sim}</button>
             ))}
           </div>
           <input
@@ -388,10 +397,17 @@ export default function CategoryContentEditor({ slug, categoryId, initialContent
             </button>
           </div>
           <p style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--faint)', letterSpacing: 1, marginTop: 6 }}>
-            Pressione Enter ou clique em Adicionar. As tags aparecem como chips embaixo do nome da categoria.
+            Pressione Enter ou clique em Adicionar. As tags aparecem embaixo do nome da categoria.
           </p>
         </div>
       </div>
+
+      <CategoryVisualEditor
+        slug={slug}
+        label={meta.label}
+        valor={meta}
+        onChange={campos => { setMeta(m => ({ ...m, ...campos })); setSaved(false) }}
+      />
 
       {/* ══════════════════════════════════════════
           DESCRIÇÃO
@@ -400,7 +416,7 @@ export default function CategoryContentEditor({ slug, categoryId, initialContent
         <p style={{ ...labelStyle, fontSize: 11, color: 'var(--red)', marginBottom: 20 }}>
           Descrição · 2 Colunas (HTML)
         </p>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+        <div className={s.duas} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
           <div>
             <span style={labelStyle}>Coluna 1</span>
             <textarea
@@ -437,7 +453,7 @@ export default function CategoryContentEditor({ slug, categoryId, initialContent
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {content.timeline.map((item, i) => (
-            <div key={i} style={{ display: 'grid', gridTemplateColumns: '140px 1fr 40px', gap: 12, alignItems: 'flex-start' }}>
+            <div key={i} className={s.evento} style={{ display: 'grid', gridTemplateColumns: '140px 1fr 40px', gap: 12, alignItems: 'flex-start' }}>
               <div>
                 <span style={labelStyle}>Ano / Período</span>
                 <input
@@ -453,8 +469,16 @@ export default function CategoryContentEditor({ slug, categoryId, initialContent
                   rows={2}
                   value={item.title}
                   onChange={e => updateTimeline(i, 'title', e.target.value)}
-                  placeholder="Descrição do evento histórico..."
+                  placeholder="Título do evento"
                   style={inputStyle}
+                />
+                <textarea
+                  rows={3}
+                  value={item.desc ?? ''}
+                  onChange={e => updateTimeline(i, 'desc', e.target.value)}
+                  placeholder="Descrição do evento histórico..."
+                  aria-label="Descrição do evento"
+                  style={{ ...inputStyle, marginTop: 8 }}
                 />
               </div>
               <button type="button" onClick={() => removeTimeline(i)} style={{ ...btnIcon, marginTop: 26 }} title="Remover">×</button>
@@ -481,7 +505,7 @@ export default function CategoryContentEditor({ slug, categoryId, initialContent
           {content.figures.map((fig, i) => (
             <div key={i} style={{ border: '1px solid var(--faint)', padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
               {/* Row 1: nome, era, contribuição, remove */}
-              <div style={{ display: 'grid', gridTemplateColumns: '180px 80px 1fr 40px', gap: 12, alignItems: 'flex-start' }}>
+              <div className={s.figura} style={{ display: 'grid', gridTemplateColumns: '180px 80px 1fr 40px', gap: 12, alignItems: 'flex-start' }}>
                 <div>
                   <span style={labelStyle}>Nome</span>
                   <input value={fig.name} onChange={e => updateFigure(i, 'name', e.target.value)} placeholder="Hermes Trismegisto" style={{ ...inputStyle, resize: undefined }} />
@@ -510,9 +534,12 @@ export default function CategoryContentEditor({ slug, categoryId, initialContent
                     placeholder="https://upload.wikimedia.org/wikipedia/commons/..."
                     style={{ ...inputStyle, resize: undefined }}
                   />
-                  <p style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: 1, color: 'var(--faint)', marginTop: 4 }}>
-                    Cole a URL direta de uma imagem (Wikimedia, etc.). Será exibida no card público com sobreposição gradiente.
+                  <p style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: 1, color: 'var(--muted)', marginTop: 4 }}>
+                    Cole a URL direta de uma imagem ou envie um arquivo.
                   </p>
+                  <div className={s.figuraImagem}>
+                    <EnviarImagem onEnviada={url => updateFigure(i, 'image_url', url)} />
+                  </div>
                 </div>
                 {fig.image_url && (
                   <div style={{

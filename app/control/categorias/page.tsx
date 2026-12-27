@@ -2,6 +2,7 @@ import DeleteButton from '@/components/admin/DeleteButton';
 import ToggleActiveButton from '@/components/admin/ToggleActiveButton'
 import { createServiceClient } from '@/lib/supabase/server'
 import Link from 'next/link'
+import s from '@/components/admin/control.module.css'
 
 interface DbCategory { id: string, slug: string; label: string; symbol: string; color: string; sort_order: number; active?: boolean }
 interface DbTransmissao { categories: string[] | null; status: string; access: string }
@@ -42,7 +43,7 @@ export default async function AdminCategoriasPage() {
   return (
     <div>
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 40 }}>
+      <div className={s.cabecalho} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 40 }}>
         <div>
           <p style={{ fontFamily: 'var(--font-mono)', fontSize: 12, letterSpacing: 4, textTransform: 'uppercase', color: 'var(--red)', marginBottom: 8 }}>
             Taxonomia
@@ -78,8 +79,8 @@ export default async function AdminCategoriasPage() {
       {/* Category cards */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {sorted.map(({ id, slug, label, symbol, color, total, published, free, locked, active }) => (
-          <div key={slug} style={{ border: '1px solid var(--faint)', padding: '24px 28px', borderLeft: `3px solid ${active ? color : 'var(--faint)'}`, opacity: active ? 1 : 0.6 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '48px 1fr 80px 80px 80px 80px', gap: 16, alignItems: 'center', marginBottom: 14 }}>
+          <div key={slug} className={s.cartao} style={{ border: '1px solid var(--faint)', padding: '24px 28px', borderLeft: `3px solid ${active ? color : 'var(--faint)'}`, opacity: active ? 1 : 0.6 }}>
+            <div className={s.cartaoGrade} style={{ display: 'grid', gridTemplateColumns: '48px 1fr 80px 80px 80px 80px', gap: 16, alignItems: 'center', marginBottom: 14 }}>
               {/* Symbol */}
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: 28, color: active ? color : 'var(--muted)', opacity: total > 0 ? 0.9 : 0.4, textAlign: 'center' }}>
                 {symbol}
@@ -93,7 +94,7 @@ export default async function AdminCategoriasPage() {
                   </p>
                   <ToggleActiveButton id={id} active={active} />
                 </div>
-                <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+                <div className={s.cartaoLinks} style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
                   <Link href={`/categorias/${slug}`} target="_blank" style={{ fontFamily: 'var(--font-mono)', fontSize: 12, letterSpacing: 2, color: 'var(--muted)', textDecoration: 'none', textTransform: 'uppercase' }}>
                     /categorias/{slug} ↗
                   </Link>

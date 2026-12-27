@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import s from './control.module.css'
 
 const NAV_ITEMS = [
   { href: '/control',               label: 'Dashboard',      icon: '◈' },
@@ -23,7 +24,7 @@ export default function AdminNav({ adminName, adminEmail }: Props) {
   const pathname = usePathname()
 
   return (
-    <aside style={{
+    <aside className={s.menu} style={{
       width: 240,
       minHeight: '100vh',
       borderRight: '1px solid var(--faint)',
@@ -34,7 +35,7 @@ export default function AdminNav({ adminName, adminEmail }: Props) {
       top: 0,
     }}>
       {/* Wordmark */}
-      <div style={{ padding: '0 28px', marginBottom: 40 }}>
+      <div className={s.menuMarca} style={{ padding: '0 28px', marginBottom: 40 }}>
         <Link href="/" style={{ textDecoration: 'none' }}>
           <span style={{ fontFamily: 'var(--font-display)', fontSize: 22, letterSpacing: 4, color: 'var(--cream)' }}>
             QHIETH<span style={{ color: 'var(--red)' }}>US</span>
@@ -46,7 +47,7 @@ export default function AdminNav({ adminName, adminEmail }: Props) {
       </div>
 
       {/* Nav links */}
-      <nav style={{ flex: 1, padding: '0 16px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <nav className={s.menuLinks} style={{ flex: 1, padding: '0 16px', display: 'flex', flexDirection: 'column', gap: 4 }}>
         {NAV_ITEMS.map(({ href, label, icon }) => {
           const isActive = href === '/control'
             ? pathname === '/control'
@@ -80,7 +81,7 @@ export default function AdminNav({ adminName, adminEmail }: Props) {
       </nav>
 
       {/* Admin identity */}
-      <div style={{ padding: '20px 28px', borderTop: '1px solid var(--faint)' }}>
+      <div className={s.menuConta} style={{ padding: '20px 28px', borderTop: '1px solid var(--faint)' }}>
         <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--cream)', marginBottom: 2 }}>
           {adminName}
         </p>

@@ -90,6 +90,19 @@ export async function PATCH(
   if (body.color     !== undefined)        updates.color       = body.color
   if (body.description !== undefined)     updates.description = body.description
   if (body.sort_order !== undefined)      updates.sort_order  = body.sort_order
+  if (Array.isArray(body.tags))           updates.tags        = body.tags
+
+  // Aparência (supabase/categories_visual.sql). Vazio volta ao padrão do site.
+  const visual: Record<string, unknown> = {}
+  for (const campo of ['image_url', 'tagline', 'artwork_credit'] as const) {
+    if (body[campo] !== undefined) visual[campo] = String(body[campo] ?? '').trim() || null
+  }
+  if (visual.image_url && !/^(https:\/\/|\/)/.test(visual.image_url as string)) {
+    return NextResponse.json({ error: 'O link da imagem precisa começar com https://' }, { status: 400 })
+  }
+  if (body.focus_y !== undefined) {
+    visual.focus_y = body.focus_y === null ? null : Math.min(100, Math.max(0, Math.round(Number(body.focus_y) || 0)))
+  }
 
   // Cascade slug rename → update all transmissões + profiles.xp_by_domain
   const oldSlug: string | undefined = body.originalSlug
@@ -128,12 +141,22 @@ export async function PATCH(
     }
   }
 
-  const { data, error } = await supabase
-    .from('categories')
-    .update(updates)
-    .eq('id', id)
-    .select()
-    .single()
+  const salvar = (dados: Record<string, unknown>) =>
+    supabase.from('categories').update(dados).eq('id', id).select().single()
+
+  let { data, error } = await salvar({ ...updates, ...visual })
+
+  // Colunas novas ainda não criadas: salva o resto e avisa
+  if (error && /image_url|tagline|artwork_credit|focus_y/.test(error.message ?? '')) {
+    ({ data, error } = await salvar(updates))
+    if (!error) {
+      const preencheu = Object.values(visual).some(v => v !== null)
+      return NextResponse.json({
+        ...data,
+        ...(preencheu ? { aviso: 'A aparência não foi salva. Falta rodar o arquivo supabase/categories_visual.sql no Supabase.' } : {}),
+      })
+    }
+  }
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(data)

@@ -1,0 +1,46 @@
+/* Painel /control: aparência das categorias e ajustes para celular.
+   Os !important vencem os estilos inline que o painel já usa. */
+.titulo { margin-bottom: 20px; font-family: var(--font-mono); font-size: 13px; letter-spacing: 1px; color: #e0523f; }
+.visual { padding: 28px 24px; margin-bottom: 20px; border: 1px solid var(--faint); }
+.previas { display: grid; grid-template-columns: 1.61fr 1fr; gap: 16px; align-items: start; }
+.previas figure { margin: 0; min-width: 0; }
+.previas figure > div { overflow: hidden; background: #0a0908; border: 1px solid var(--faint); }
+.previas img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.previas figcaption, .ajuda, .campo small { display: block; margin-top: 6px; font-family: var(--font-mono); font-size: 12px; line-height: 1.5; color: var(--muted); }
+.linhaBotoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.botao { min-height: 44px; padding: 0 18px; border: 1px solid #6d675f; background: none; color: var(--cream); font-family: var(--font-mono); font-size: 13px; cursor: pointer; }
+.botao:hover { border-color: var(--gold); color: var(--gold); }
+.botao:disabled { opacity: .6; cursor: wait; }
+.erro { margin-top: 8px; font-family: var(--font-mono); font-size: 13px; line-height: 1.5; color: #e0523f; }
+.campo { display: block; margin-top: 20px; }
+.campo > span { display: block; margin-bottom: 8px; font-family: var(--font-mono); font-size: 13px; color: var(--cream); }
+.campo input:not([type='range']), .campo textarea { width: 100%; padding: 11px 14px; border: 1px solid var(--faint); border-radius: 0; background: var(--paper); color: var(--cream); font-family: var(--font-body-article); font-size: 16px; line-height: 1.5; resize: vertical; }
+.campo ::placeholder { color: #8f8a81; opacity: 1; }
+.campo input[type='range'] { width: 100%; height: 32px; accent-color: var(--gold); }
+.campo :focus-visible, .botao:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.figuraImagem { margin-top: 10px; }
+
+@media (max-width: 900px) {
+  .painel { flex-direction: column; }
+  .painel > main { min-width: 0; padding: 24px 16px 48px !important; overflow-y: visible !important; }
+  .menu { position: static !important; display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; width: 100% !important; min-height: 0 !important; padding: 14px 0 0 !important; border-right: 0 !important; border-bottom: 1px solid var(--faint); }
+  .menuMarca { margin: 0 !important; padding: 0 16px !important; }
+  .menuConta { grid-area: 1 / 2; padding: 0 16px !important; border: 0 !important; }
+  .menuConta p { display: none; }
+  .menuConta a { margin: 0 !important; padding: 14px 0; }
+  .menuLinks { grid-column: 1 / -1; min-width: 0; flex-direction: row !important; overflow-x: auto; padding: 10px 12px !important; }
+  .menuLinks a { flex: none; min-height: 44px; }
+  .duas, .previas { grid-template-columns: minmax(0, 1fr) !important; }
+  .evento, .figura { grid-template-columns: minmax(0, 1fr) 40px !important; }
+  .evento > div, .figura > div { grid-column: 1; }
+  .evento > button, .figura > button { grid-area: 1 / 2; }
+  .cabecalho { flex-wrap: wrap; gap: 20px; }
+  .cabecalho > div:last-child { flex-wrap: wrap; }
+  .cartao { padding: 18px 16px !important; }
+  .cartaoGrade { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 14px 8px !important; }
+  .cartaoGrade > span { display: none; }
+  .cartaoGrade > div:first-of-type { grid-column: 1 / -1; }
+  .cartaoGrade > div:not(:first-of-type) p:last-child { font-size: 11px !important; letter-spacing: 0 !important; text-transform: none !important; }
+  .cartaoLinks { flex-wrap: wrap; }
+  .editor input, .editor textarea { font-size: 16px !important; } /* menor que 16px, o iPhone dá zoom ao tocar */
+}

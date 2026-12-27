@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { createServiceClient } from '@/lib/supabase/server'
 import { CATEGORY_META } from '@/types'
+import type { CamposVisuais } from '@/components/categorias/visual'
 import CategoryContentEditor from '@/components/admin/CategoryContentEditor'
 
 export const dynamic = 'force-dynamic'
@@ -11,12 +12,12 @@ async function getData(slug: string) {
   const supabase = createServiceClient()
 
   // Try DB first, fall back to CATEGORY_META
-  let meta: { label: string; symbol: string; color: string; sort_order: number; tags: string[] } | null = null
+  let meta: { label: string; symbol: string; color: string; sort_order: number; tags: string[] } & CamposVisuais | null = null
   let categoryId: string | null = null
   try {
     const { data: dbCat } = await supabase
       .from('categories')
-      .select('id, label, symbol, color, sort_order, tags')
+      .select('*')
       .eq('slug', slug)
       .single()
     if (dbCat) {
@@ -27,6 +28,10 @@ async function getData(slug: string) {
         color:      dbCat.color      ?? '#b02a1e',
         sort_order: dbCat.sort_order ?? 99,
         tags:       dbCat.tags       ?? [],
+        image_url:      dbCat.image_url      ?? '',
+        tagline:        dbCat.tagline        ?? '',
+        artwork_credit: dbCat.artwork_credit ?? '',
+        focus_y:        dbCat.focus_y        ?? null,
       }
     }
   } catch {}
