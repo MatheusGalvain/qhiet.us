@@ -1,401 +1,344 @@
-import HermesBot from '@/components/layout/HermesBot'
-import Link from 'next/link'
-import { createClient } from '@/lib/supabase/server'
 import type { Metadata } from 'next'
+import Link from 'next/link'
+import HermesBot from '@/components/layout/HermesBot'
+import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { PLAN_META, resolvePlans } from '@/lib/plans'
 import { getActivePixPasses, PIX_PASS_DAYS } from '@/lib/pix'
+import { hasLiveSubscription } from '@/lib/stripe/client'
 import type { Plan } from '@/types'
+import s from '@/components/membros/membros.module.css'
 
 export const revalidate = 0
 
 export const metadata: Metadata = {
   title: 'Membros',
-  description: 'Conheça os planos do QHIETHUS — Profano, Iniciado, Adepto e Acervo.',
+  description: 'Conheça os planos do QHIETHUS: Adepto, Iniciado, Acervo e o acesso gratuito.',
 }
 
-async function getStats() {
+type PlanoPago = 'iniciado' | 'adepto' | 'acervo'
+
+/** Situação de quem está vendo a página; decide quais botões aparecem. */
+interface Conta {
+  logado: boolean
+  ativos: string[]     // ex.: ['acervo', 'iniciado'] ou ['adepto']
+  pix: string[]        // planos ativos que vieram de Pix e podem ser renovados
+  noCartao: boolean    // tem assinatura viva no Stripe
+}
+
+async function getConta(): Promise<Conta> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  const [{ count: transmissoesCount }, profileRes] = await Promise.all([
-    supabase.from('transmissoes').select('*', { count: 'exact', head: true }),
-    user ? supabase.from('profiles').select('plan, plans').eq('id', user.id).single() : Promise.resolve({ data: null }),
+  if (!user) return { logado: false, ativos: [], pix: [], noCartao: false }
+
+  const { data } = await supabase
+    .from('profiles').select('plan, plans, stripe_subscription_id').eq('id', user.id).single()
+  const perfil = data as any
+  const ativos = resolvePlans(perfil?.plans, perfil?.plan).filter(p => p !== 'profano')
+  const [pix, noCartao] = await Promise.all([
+    getActivePixPasses(user.id).then(ps => ps.map(p => p.plan as string)).catch(() => [] as string[]),
+    ativos.length > 0 && perfil?.stripe_subscription_id
+      ? Promise.resolve(hasLiveSubscription(perfil.stripe_subscription_id)).catch(() => true)
+      : false,
   ])
-  const rawPlan  = (profileRes.data as any)?.plan  as Plan | null
-  const rawPlans = (profileRes.data as any)?.plans as string[] | null
-  const activePlans = resolvePlans(rawPlans, rawPlan)
-  // Planos que vieram de Pix podem ser renovados aqui
-  const pixPlans = user
-    ? await getActivePixPasses(user.id).then(ps => ps.map(p => p.plan as string)).catch(() => [])
-    : []
-  return {
-    pixPlans,
-    transmissoesCount: transmissoesCount ?? 0,
-    currentPlan:  (rawPlan ?? 'profano') as Plan,
-    activePlans,   // e.g. ['acervo', 'iniciado'] or ['adepto']
-    isLoggedIn: !!user,
+  return { logado: true, ativos, pix, noCartao: Boolean(noCartao) }
+}
+
+async function getVitrine() {
+  const vazio = { exclusivas: [] as any[], totalExclusivas: 0, trilhas: [] as any[] }
+  try {
+    const service = createServiceClient()
+    const [exclusivas, trilhas] = await Promise.all([
+      service.from('transmissoes').select('id, slug, title, read_time_minutes', { count: 'exact' })
+        .eq('status', 'published').eq('access', 'locked')
+        .order('published_at', { ascending: false }).order('number', { ascending: false }).limit(5),
+      service.from('trails').select('id, title, is_free, trail_transmissoes(count)')
+        .eq('is_published', true).order('order_index').limit(5),
+    ])
+    return {
+      exclusivas: exclusivas.data ?? [],
+      totalExclusivas: exclusivas.count ?? 0,
+      trilhas: trilhas.data ?? [],
+    }
+  } catch (erro) {
+    console.error('[membros] falha ao carregar a vitrine', erro)
+    return vazio
   }
 }
 
-const PLANS: Array<{
-  key: Plan
-  price: string
-  period: string
-  tagline: string
-  badge?: string
-  featured?: boolean
-  features: Array<{ on: boolean; text: string }>
-}> = [
-  {
-    key: 'profano',
-    price: 'R$ 0',
-    period: 'gratuito',
-    tagline: 'Para os que chegam',
-    features: [
-      { on: true,  text: 'Transmissões de Leitura Livre' },
-      { on: true,  text: 'Bot Hermes para instruir' },
-      { on: true,  text: 'Perfil com XP' },
-      { on: true,  text: '1 livro mensal' },
-      { on: false, text: 'Transmissões exclusivas' },
-      { on: false, text: 'Quiz & XP bônus' },
-      { on: false, text: 'Trilhas de estudo' },
-      { on: false, text: 'Grimório Digital' },
-      { on: false, text: 'Acervo de livros PDF' },
-    ],
-  },
-  {
-    key: 'iniciado',
-    price: 'R$19,99',
-    period: '/mês',
-    tagline: 'Para os que escolhem permanecer',
-    features: [
-      { on: true, text: 'Tudo do plano Profano' },
-      { on: true, text: '<strong>Transmissões exclusivas</strong>' },
-      { on: true, text: 'Quiz de Hermes + <strong>XP bônus</strong>' },
-      { on: true, text: '<strong>4 livros mensais</strong>' },
-      { on: true, text: '<strong>Trilhas Exclusivas</strong> de estudo' },
-      { on: true, text: 'Grimório Digital' },
-      { on: true, text: 'Ranking global & Badges' },
-      { on: false, text: 'Acervo de livros PDF' },
-    ],
-  },
-  {
-    key: 'adepto',
-    price: 'R$27,90',
-    period: '/mês',
-    tagline: 'Acesso total — a via completa',
-    badge: '✦ Recomendado',
-    featured: true,
-    features: [
-      { on: true, text: 'Tudo do plano Iniciado' },
-      { on: true, text: '<strong>Acervo completo</strong> de livros PDF' },
-      { on: true, text: 'Progresso de leitura salvo' },
-      { on: true, text: 'Hermetismo, Cabala, Alquimia, Tarot…' },
-      { on: true, text: 'Suporte prioritário' },
-    ],
-  },
-  {
-    key: 'acervo',
-    price: 'R$19,99',
-    period: '/mês',
-    tagline: 'Só a Biblioteca, foco em leitura',
-    features: [
-      { on: true, text: 'Transmissões de Leitura Livre' },
-      { on: true, text: '<strong>Acervo completo</strong> de livros PDF' },
-      { on: true, text: 'Progresso de leitura salvo' },
-      { on: true, text: 'Grimório Digital' },
-      { on: false, text: 'Transmissões exclusivas' },
-      { on: false, text: 'Trilhas & XP bônus' },
-    ],
-  },
+const COMPARACAO: Array<[string, boolean | string, boolean | string, boolean | string, boolean | string]> = [
+  // recurso, profano, iniciado, adepto, acervo
+  ['Transmissões de leitura livre', true, true, true, true],
+  ['Transmissões exclusivas', false, true, true, false],
+  ['Quiz de Hermes e XP bônus', false, true, true, false],
+  ['Trilhas exclusivas', false, true, true, false],
+  ['Ranking global e badges', false, true, true, false],
+  ['Livros mensais', '1', '4', '4', false],
+  ['Grimório digital', false, true, true, true],
+  ['Acervo de livros em PDF', false, false, true, true],
+  ['Leitor com progresso salvo', false, false, true, true],
 ]
 
-const COMPARE_ROWS = [
-  { label: 'Transmissões Leitura Livre', profano: true,  iniciado: true,  adepto: true,  acervo: true  },
-  { label: 'Transmissões Exclusivas',    profano: false, iniciado: true,  adepto: true,  acervo: false },
-  { label: 'Quiz Hermes + XP bônus',    profano: false, iniciado: true,  adepto: true,  acervo: false },
-  { label: 'Trilhas Exclusivas',         profano: false, iniciado: true,  adepto: true,  acervo: false },
-  { label: 'Grimório Digital',           profano: false, iniciado: true,  adepto: true,  acervo: true  },
-  { label: 'Livros Mensais',             profano: '1',   iniciado: '4',   adepto: '4',   acervo: '—'  },
-  { label: 'Ranking Global',             profano: false, iniciado: true,  adepto: true,  acervo: false },
-  { label: 'Badges de Conquista',        profano: false, iniciado: true,  adepto: true,  acervo: false },
-  { label: 'Acervo de Livros PDF',       profano: false, iniciado: false, adepto: true,  acervo: true  },
-  { label: 'Leitor PDF inline',          profano: false, iniciado: false, adepto: true,  acervo: true  },
+const DUVIDAS: Array<{ p: string; r: React.ReactNode }> = [
+  { p: 'E se eu não gostar?', r: <>Nos primeiros 7 dias devolvemos o valor integral, sem perguntas. É só escrever para suporteqhiethus@gmail.com.</> },
+  { p: 'Posso cancelar quando quiser?', r: <>Sim, sem multa nem fidelidade. No cartão, o cancelamento fica em Perfil → Configurações → Gerenciar assinatura, e o acesso continua até o fim do período já pago.</> },
+  { p: 'Como funciona o Pix?', r: <>Cada pagamento é único e libera {PIX_PASS_DAYS} dias, pelo mesmo valor mensal. Não há renovação automática. Se você renovar antes de vencer, os dias são somados.</> },
+  { p: 'Qual a diferença entre Iniciado e Acervo?', r: <>O Iniciado é para estudar pelo portal: transmissões exclusivas, trilhas, quiz e livros mensais. O Acervo é para quem quer só a biblioteca de livros em PDF. O Adepto reúne os dois.</> },
+  { p: 'Posso começar menor e mudar depois?', r: <>Pode. Quem assina o Iniciado ou o Acervo no cartão faz o upgrade para o Adepto pelo Perfil e paga só a diferença proporcional.</> },
+  { p: 'Perco meu progresso se eu sair?', r: <>Não. A conta volta para o plano gratuito, com seu histórico de leitura, XP e badges mantidos.</> },
 ]
 
 export default async function MembrosPage({ searchParams }: { searchParams: { error?: string; detail?: string } }) {
-  const { transmissoesCount, currentPlan, activePlans, pixPlans, isLoggedIn } = await getStats()
-  const stripeError = searchParams?.error === 'stripe' ? (searchParams?.detail ?? 'Erro ao processar pagamento.') : null
-  const configError = searchParams?.error === 'config'
-  const pixError =
-    searchParams?.error === 'pix_cartao'
-      ? 'Você já tem uma assinatura ativa no cartão. Para mudar de plano, use o upgrade em Perfil → Configurações.'
-    : searchParams?.error === 'pix_indisponivel'
-      ? 'O Pix está indisponível no momento. Tente novamente mais tarde ou assine com cartão.'
+  const [conta, vitrine] = await Promise.all([getConta(), getVitrine()])
+  const ehAdepto = conta.ativos.includes('adepto')
+  const aviso =
+    searchParams?.error === 'stripe'           ? (searchParams?.detail ?? 'Erro ao processar pagamento.')
+    : searchParams?.error === 'config'           ? 'Configuração incompleta: verifique as variáveis STRIPE_PRICE_ID_* no ambiente.'
+    : searchParams?.error === 'pix_cartao'       ? 'Você já tem uma assinatura ativa no cartão. Para mudar de plano, use o upgrade em Perfil → Configurações.'
+    : searchParams?.error === 'pix_indisponivel' ? 'O Pix está indisponível no momento. Tente novamente mais tarde ou assine com cartão.'
     : null
 
   return (
-    <>
-      {/* Stripe error banner */}
-      {(stripeError || configError || pixError) && (
-        <div style={{ background: 'rgba(180,30,20,0.12)', border: '1px solid var(--red-dim)', borderLeft: '3px solid var(--red)', padding: '14px 20px', margin: '0 var(--px)', fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: 1.5, color: 'var(--red)', lineHeight: 1.8 }}>
-          {configError
-            ? 'Configuração incompleta — verifique as variáveis STRIPE_PRICE_ID_* no ambiente.'
-            : pixError ?? stripeError}
+    <div className={s.pagina}>
+      {aviso && <div className={s.aviso} role="alert">{aviso}</div>}
+
+      {/* ═══ ABERTURA ═══ */}
+      <header className={s.topo}>
+        <div className={s.topoImagem}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/assets/membros/alquimista-teniers.jpg" alt="O Alquimista, de David Teniers, o Jovem: um velho de gorro lê um livro enquanto mistura uma receita" />
+        </div>
+        <div className={s.topoTexto}>
+          <h1>A porta<br />está aberta</h1>
+          <p>Escolha até onde quer ir. Você muda de plano ou sai quando quiser.</p>
+        </div>
+      </header>
+
+      {/* ═══ PLANOS ═══ */}
+      <section className={s.planos} aria-label="Planos">
+        <article className={s.plano}>
+          <Simbolo plano="iniciado" />
+          <h2>Iniciado</h2>
+          <p className={s.lema}>Para estudar pelo portal.</p>
+          <div className={s.preco}><span>R$</span>19,99<small>/mês</small></div>
+          <ul className={s.itens}>
+            <li>Transmissões exclusivas</li>
+            <li>Trilhas de iniciação</li>
+            <li>Quiz de Hermes e XP bônus</li>
+            <li>4 livros mensais</li>
+            <li>Grimório digital</li>
+            <li>Ranking global e badges</li>
+          </ul>
+          <Acoes plano="iniciado" conta={conta} />
+        </article>
+        <article className={`${s.plano} ${s.adepto}`}>
+          <Simbolo plano="adepto" />
+          <span className={s.selo}>Recomendado</span>
+          <h2>Adepto</h2>
+          <p className={s.lema}>O Iniciado e o Acervo juntos, por R$ 7,91 a mais que um só.</p>
+          <div className={s.preco}><span>R$</span>27,90<small>/mês</small></div>
+          <ul className={s.itens}>
+            <li>Tudo do Iniciado</li>
+            <li>Acervo completo de livros em PDF</li>
+            <li>Leitor no navegador, com progresso salvo</li>
+            <li>Grimório digital</li>
+            <li>Suporte prioritário</li>
+          </ul>
+          <Acoes plano="adepto" conta={conta} />
+        </article>
+        <article className={s.plano}>
+          <Simbolo plano="acervo" />
+          <h2>Acervo</h2>
+          <p className={s.lema}>Para quem quer só a biblioteca.</p>
+          <div className={s.preco}><span>R$</span>19,99<small>/mês</small></div>
+          <ul className={s.itens}>
+            <li>Acervo completo de livros em PDF</li>
+            <li>Leitor no navegador, com progresso salvo</li>
+            <li>Grimório digital</li>
+            <li>Transmissões de leitura livre</li>
+          </ul>
+          <Acoes plano="acervo" conta={conta} />
+        </article>
+      </section>
+
+      <div className={s.garantia}>
+        <p><strong>7 dias para decidir.</strong> Se não for para você, devolvemos o valor integral.</p>
+        <p className={s.mono}>Cartão: mensal, cancele quando quiser. Pix: {PIX_PASS_DAYS} dias de acesso, sem renovação automática.</p>
+      </div>
+
+      {conta.ativos.length === 0 && (
+        <div className={s.gratis}>
+          <p><strong>Quer só conhecer?</strong> O plano Profano é gratuito: transmissões de leitura livre, perfil com XP e 1 livro por mês.</p>
+          <Link href={conta.logado ? '/perfil' : '/login?tab=register'} className={s.botao}>
+            {conta.logado ? 'Ir para o meu perfil' : 'Criar conta grátis'}
+          </Link>
         </div>
       )}
 
-      {/* HERO */}
-      <div className="membros-hero">
-        <div style={{ padding: 'clamp(40px,6vw,72px) var(--px)', borderRight: '1px solid var(--faint)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 24 }}>
+      {/* ═══ O QUE VOCÊ DESTRAVA ═══ */}
+      <section className={s.secao}>
+        <h2>O que você destrava</h2>
+        <div className={s.acervo}>
           <div>
-            <p className="eyebrow" style={{ marginBottom: 20 }}>Portal Oculto · Planos de Acesso</p>
-            <h1 className="hero-title-xl">
-              A PORTA<br /><span style={{ color: 'var(--red)' }}>ESTÁ</span><br />ABERTA
-            </h1>
-            <p style={{ fontFamily: 'var(--font-body)', fontSize: 'clamp(14px,1.5vw,19px)', color: 'var(--muted)', lineHeight: 1.8, maxWidth: 480, marginTop: 20 }}>
-              Escolha como deseja percorrer o caminho. O conhecimento aguarda — a profundidade do acesso é sua escolha.
-            </p>
+            <h3>O acervo de livros</h3>
+            <p>Obras de hermetismo, alquimia, cabala e tarot para ler no navegador, continuando de onde você parou.</p>
+            <p className={s.mono}>Adepto e Acervo</p>
           </div>
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            {activePlans.includes('adepto')
-              ? <ActivePlanBadge plan="adepto" />
-              : activePlans.length > 0
-                ? <CheckoutButton plan="adepto" label="Upgrade → Adepto ✦" featured />
-                : <CheckoutButton plan="iniciado" label="Assinar R$19,99/mês →" />
-            }
-            {!isLoggedIn && <Link href="/login?tab=register" className="btn-ghost">Criar conta grátis</Link>}
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className={s.banner} src="/assets/acervo.png" alt="Acervo: cidade antiga em chamas à beira d’água" loading="lazy" />
         </div>
 
-        <div className="hero-right" style={{ padding: 'clamp(20px,6vw,72px) var(--px)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 32 }}>
-          <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(20px,2.5vw,28px)', letterSpacing: 2, color: 'var(--cream)', marginBottom: 14 }}>
-            Dados do portal:
-          </h3>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 0 }}>
-            {[
-              { n: String(transmissoesCount), l: 'Transmissões' },
-              { n: '4',  l: 'Planos' },
-              { n: '6',  l: 'Categorias' },
-              { n: '∞',  l: 'Conhecimento' },
-            ].map(({ n, l }, i) => (
-              <div key={l} style={{ padding: 20, borderRight: i % 2 === 0 ? '1px solid var(--faint)' : 'none', borderBottom: i < 2 ? '1px solid var(--faint)' : 'none' }}>
-                <span style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(32px,4vw,52px)', color: 'var(--cream)', letterSpacing: 2, display: 'block', lineHeight: 1 }}>{n}</span>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, letterSpacing: 3, color: 'var(--muted)', textTransform: 'uppercase', marginTop: 4, display: 'block' }}>{l}</span>
-              </div>
-            ))}
-          </div>
-          <blockquote style={{ fontFamily: 'var(--font-body)', fontStyle: 'italic', fontSize: 17, color: 'var(--muted)', lineHeight: 1.75, borderLeft: '1px solid var(--red-dim)', paddingLeft: 16 }}>
-            "A iniciação não é um evento — é um processo contínuo de transformação interior."
-            <cite style={{ display: 'block', marginTop: 8, fontStyle: 'normal', fontFamily: 'var(--font-mono)', fontSize: 12, letterSpacing: 2, color: 'var(--cream)' }}>— Tradição Hermética</cite>
-          </blockquote>
+        <div className={s.listas}>
+          {vitrine.exclusivas.length > 0 && (
+            <div>
+              <h3>{vitrine.totalExclusivas} transmissões exclusivas</h3>
+              <p className={s.mono}>Adepto e Iniciado</p>
+              <ul>
+                {vitrine.exclusivas.map((t: any) => (
+                  <li key={t.id}>
+                    <span>{String(t.title).split(': ')[0]}</span>
+                    {t.read_time_minutes ? <span className={s.mono}>{t.read_time_minutes} min</span> : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {vitrine.trilhas.length > 0 && (
+            <div>
+              <h3>Trilhas de iniciação</h3>
+              <p className={s.mono}>Adepto e Iniciado</p>
+              <ul>
+                {vitrine.trilhas.map((t: any) => {
+                  const n = t.trail_transmissoes?.[0]?.count ?? 0
+                  return (
+                    <li key={t.id}>
+                      <span>{t.title}</span>
+                      <span className={s.mono}>{t.is_free ? 'Livre' : `${n} ${n === 1 ? 'transmissão' : 'transmissões'}`}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          )}
         </div>
-      </div>
+      </section>
 
-      {/* PLANOS GRID */}
-      <div style={{ borderBottom: '1px solid var(--faint)' }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '20px var(--px)', borderBottom: '1px solid var(--faint)' }}>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(40px,6vw,64px)', letterSpacing: 3, color: 'var(--red)' }}>PLANOS</h2>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 15, color: 'var(--muted)' }}>Cartão: assinatura mensal, cancele quando quiser. Pix: {PIX_PASS_DAYS} dias de acesso, sem renovação automática.</p>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
-          {PLANS.map((p) => {
-            const meta = PLAN_META[p.key]
-
-            // ── Multi-plan button logic ─────────────────────────────────
-            // isActive: this specific plan is in the user's active plans array
-            const isActive = activePlans.includes(p.key)
-            // includedInAdepto: user has adepto (superset), this card is not adepto
-            const includedInAdepto = activePlans.includes('adepto') && p.key !== 'adepto'
-            // canUpgradeToAdepto: user holds both iniciado+acervo → upgrade to adepto shown
-            const canUpgradeToAdepto = p.key === 'adepto'
-              && activePlans.includes('iniciado')
-              && activePlans.includes('acervo')
-              && !activePlans.includes('adepto')
-
-            return (
-              <div key={p.key} style={{
-                padding: 'clamp(20px,3vw,36px)',
-                borderRight: '1px solid var(--faint)',
-                display: 'flex', flexDirection: 'column',
-                position: 'relative',
-                background: p.featured ? 'linear-gradient(135deg,var(--surface),rgba(130,111,18,.07))' : 'transparent',
-                boxShadow: p.featured ? `inset 0 0 0 1px var(--gold)` : 'none',
-              }}>
-                {p.badge && (
-                  <div style={{
-                    position: 'absolute', top: 0, right: 0,
-                    background: 'var(--gold)', color: '#000',
-                    fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 2,
-                    padding: '3px 10px', textTransform: 'uppercase',
-                  }}>
-                    {p.badge}
-                  </div>
-                )}
-
-                <span style={{
-                  fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: 4,
-                  textTransform: 'uppercase', color: meta.color,
-                  border: `1px solid ${meta.border}`, padding: '2px 8px',
-                  display: 'inline-block', marginBottom: 18, alignSelf: 'flex-start',
-                }}>
-                  {meta.symbol} {meta.label}
-                </span>
-
-                <div style={{ marginBottom: 6 }}>
-                  <span style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(32px,4vw,52px)', color: 'var(--cream)', letterSpacing: 2, lineHeight: 1 }}>{p.price}</span>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--muted)', letterSpacing: 2, marginLeft: 4 }}>{p.period}</span>
-                </div>
-
-                <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--muted)', marginBottom: 20, lineHeight: 1.5 }}>
-                  {p.tagline}
-                </p>
-
-                <div style={{ height: 1, background: p.featured ? 'var(--gold)' : 'var(--faint)', marginBottom: 20 }} />
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: 1, marginBottom: 24 }}>
-                  {p.features.map(({ on, text }, i) => (
-                    <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: on ? meta.color : 'var(--cream-dim)', flexShrink: 0, marginTop: 2 }}>
-                        {on ? '◉' : '○'}
-                      </span>
-                      <span style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: on ? 'var(--cream)' : 'var(--cream-dim)', lineHeight: 1.5 }} dangerouslySetInnerHTML={{ __html: text }} />
-                    </div>
-                  ))}
-                </div>
-
-                {isActive
-                  ? <ActivePlanBadge plan={p.key} fullWidth />
-                  : p.key === 'profano'
-                    ? <Link href={isLoggedIn ? '/perfil' : '/login?tab=register'} style={{ display: 'block', textAlign: 'center', padding: '13px', fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: 3, textTransform: 'uppercase', background: 'transparent', border: '1px solid var(--faint)', color: 'var(--muted)', textDecoration: 'none' }}>
-                        {isLoggedIn ? 'Meu perfil →' : 'Criar conta grátis'}
-                      </Link>
-                  : includedInAdepto
-                    ? <CheckoutButton plan={p.key} label="Incluído no Adepto" fullWidth disabled />
-                  : canUpgradeToAdepto
-                    ? <CheckoutButton plan="adepto" label="Upgrade → Adepto ✦" fullWidth featured />
-                    : <CheckoutButton
-                        plan={p.key}
-                        label={activePlans.length > 0 && p.key === 'adepto' ? 'Upgrade → Adepto ✦' : 'Assinar →'}
-                        fullWidth
-                        featured={p.featured}
-                      />
-                }
-                {p.key !== 'profano' && !includedInAdepto && (!isActive || pixPlans.includes(p.key)) && (
-                  <PixButton plan={p.key} renew={isActive} />
-                )}
-              </div>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* COMPARE TABLE */}
-      <div style={{ borderBottom: '1px solid var(--faint)' }}>
-        <div className="section-div"><div className="sdiv-line" /><span className="sdiv-sym">◈</span><span className="sdiv-text">Comparação Detalhada</span><div className="sdiv-line" /></div>
-        <div className="compare-scroll">
-          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
+      {/* ═══ COMPARAÇÃO ═══ */}
+      <details className={s.comparar}>
+        <summary>Comparar todos os recursos</summary>
+        <div className={s.rolagem}>
+          <table>
             <thead>
               <tr>
-                <th style={thSt}>Recurso</th>
-                {(['profano', 'iniciado', 'adepto', 'acervo'] as Plan[]).map(pk => (
-                  <th key={pk} style={{ ...thSt, color: PLAN_META[pk].color, width: 120, textWrap: "nowrap" }}>
-                    {PLAN_META[pk].symbol} {PLAN_META[pk].label}
-                  </th>
-                ))}
+                <td />
+                <th scope="col">Profano</th>
+                <th scope="col">Iniciado</th>
+                <th scope="col" className={s.foco}>Adepto</th>
+                <th scope="col">Acervo</th>
               </tr>
             </thead>
             <tbody>
-              {COMPARE_ROWS.map(({ label, ...vals }, i) => (
-                <tr key={i}>
-                  <td style={tdSt}>{label}</td>
-                  {(['profano', 'iniciado', 'adepto', 'acervo'] as Plan[]).map(pk => {
-                    const v = (vals as any)[pk]
-                    return (
-                      <td key={pk} style={{ ...tdSt, textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 12 }}>
-                        {typeof v === 'boolean'
-                          ? <span style={{ color: v ? PLAN_META[pk].color : 'var(--cream-dim)' }}>{v ? '◉' : '○'}</span>
-                          : <span style={{ color: 'var(--cream)' }}>{v}</span>}
-                      </td>
-                    )
-                  })}
+              {COMPARACAO.map(([recurso, ...valores]) => (
+                <tr key={recurso}>
+                  <th scope="row">{recurso}</th>
+                  {valores.map((v, i) => (
+                    <td key={i} className={i === 2 ? s.foco : undefined}>
+                      {typeof v === 'string' ? v : <span className={v ? s.sim : s.nao}>{v ? 'Sim' : 'Não'}</span>}
+                    </td>
+                  ))}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
+      </details>
 
-      <HermesBot message="Dúvidas sobre os planos? O Adepto oferece acesso total — transmissões exclusivas, trilhas e a biblioteca completa de PDFs." />
-    </>
+      {/* ═══ DÚVIDAS ═══ */}
+      <section className={`${s.secao} ${s.duvidas}`}>
+        <div>
+          <h2>Antes de entrar</h2>
+          <p style={{ marginTop: 14, color: 'var(--muted)' }}>
+            Todos os detalhes estão na <Link href="/politica-de-assinatura">política de assinatura</Link>.
+          </p>
+        </div>
+        <div>
+          {DUVIDAS.map(({ p, r }) => (
+            <details key={p}>
+              <summary>{p}</summary>
+              <p>{r}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      {/* ═══ CONVITE FINAL ═══ */}
+      {!ehAdepto && (
+        <section className={s.final}>
+          <h2>Atravesse<br />por inteiro</h2>
+          <div>
+            <p>Transmissões, trilhas, grimório e o acervo completo por R$ 27,90/mês. Você tem 7 dias para mudar de ideia.</p>
+            <Acoes plano="adepto" conta={conta} />
+          </div>
+        </section>
+      )}
+
+      <HermesBot message="Dúvidas sobre os planos? O Adepto oferece acesso total: transmissões exclusivas, trilhas e a biblioteca completa de PDFs." />
+    </div>
   )
 }
 
-const thSt: React.CSSProperties = {
-  fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: 3, textTransform: 'uppercase',
-  color: 'var(--muted)', padding: '14px var(--px)', borderBottom: '1px solid var(--faint)', textAlign: 'left',
+const SIMBOLOS: Record<PlanoPago, string> = {
+  iniciado: 'M20 4L37 34H3Z M20 15a7 7 0 1 0 .01 0',
+  adepto: 'M20 2L24 16L38 20L24 24L20 38L16 24L2 20L16 16Z M20 9a11 11 0 1 0 .01 0',
+  acervo: 'M20 10C15 6 9 5 3 6V32C9 31 15 32 20 36C25 32 31 31 37 32V6C31 5 25 6 20 10V36',
 }
-const tdSt: React.CSSProperties = {
-  padding: '12px var(--px)', borderBottom: '1px solid var(--faint)',
-  fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--muted)',
+function Simbolo({ plano }: { plano: PlanoPago }) {
+  return <svg className={s.simbolo} viewBox="0 0 40 40" aria-hidden="true"><path d={SIMBOLOS[plano]} /></svg>
 }
 
-function CheckoutButton({ plan, label, fullWidth = false, featured = false, disabled = false }: {
-  plan: string; label: string; fullWidth?: boolean; featured?: boolean; disabled?: boolean
-}) {
-  if (disabled) {
+// ─── Botões de cada plano ────────────────────────────────────────────────────
+function Acoes({ plano, conta }: { plano: PlanoPago; conta: Conta }) {
+  const { ativos, pix, noCartao } = conta
+  const nome = PLAN_META[plano as Plan].label.charAt(0) + PLAN_META[plano as Plan].label.slice(1).toLowerCase()
+  const destaque = plano === 'adepto' ? s.cheio : ''
+
+  if (ativos.includes(plano)) {
     return (
-      <div style={{
-        width: fullWidth ? '100%' : 'auto',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        padding: fullWidth ? '13px' : '10px 16px',
-        border: '1px solid var(--cream-dim)',
-        fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: 3,
-        textTransform: 'uppercase', color: 'var(--cream-dim)',
-        cursor: 'default', userSelect: 'none',
-      }}>
-        ◉ {label}
+      <div className={s.acoes}>
+        <div className={`${s.botao} ${s.parado}`}>Seu plano atual</div>
+        {pix.includes(plano) && <Checkout plano={plano} pix className={s.pix}>Renovar com Pix, +{PIX_PASS_DAYS} dias</Checkout>}
+      </div>
+    )
+  }
+  if (ativos.includes('adepto')) {
+    return <div className={s.acoes}><div className={`${s.botao} ${s.parado}`}>Incluído no seu Adepto</div></div>
+  }
+  // Quem já paga no cartão troca de plano pelo Perfil, que cobra só a diferença.
+  // Passar pelo checkout aqui criaria uma segunda assinatura.
+  if (noCartao) {
+    return (
+      <div className={s.acoes}>
+        <Link href="/perfil#config" className={`${s.botao} ${destaque}`}>
+          {plano === 'adepto' ? 'Fazer upgrade e pagar só a diferença' : 'Sai mais barato no Adepto'}
+        </Link>
       </div>
     )
   }
   return (
-    <form action="/api/checkout" method="POST" style={{ width: fullWidth ? '100%' : 'auto', display: 'inline-block' }}>
-      <input type="hidden" name="plan" value={plan} />
-      <button type="submit" className="btn-primary" style={{
-        display: 'block', width: fullWidth ? '100%' : 'auto', textAlign: 'center',
-        background: featured ? 'var(--gold)' : undefined,
-        color: featured ? '#000' : undefined,
-      }}>
-        {label}
-      </button>
-    </form>
-  )
-}
-
-function PixButton({ plan, renew }: { plan: string; renew: boolean }) {
-  return (
-    <form action="/api/checkout" method="POST" style={{ width: '100%', marginTop: 10 }}>
-      <input type="hidden" name="plan" value={plan} />
-      <input type="hidden" name="method" value="pix" />
-      <button type="submit" className="btn-ghost" style={{ display: 'block', width: '100%', textAlign: 'center' }}>
-        {renew ? `Renovar com Pix · +${PIX_PASS_DAYS} dias` : `Pagar com Pix · ${PIX_PASS_DAYS} dias`}
-      </button>
-    </form>
-  )
-}
-
-function ActivePlanBadge({ plan, fullWidth = false }: { plan: Plan; fullWidth?: boolean }) {
-  const meta = PLAN_META[plan]
-  return (
-    <div style={{
-      width: fullWidth ? '100%' : 'auto',
-      display: 'inline-flex', alignItems: 'center', justifyContent: fullWidth ? 'center' : 'flex-start',
-      gap: 8, padding: fullWidth ? '13px' : '10px 14px',
-      border: `1px solid ${meta.border}`,
-      fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: 3,
-      textTransform: 'uppercase' as const, color: meta.color,
-    }}>
-      <span>{meta.symbol}</span> Plano {meta.label} ativo
+    <div className={s.acoes}>
+      <Checkout plano={plano} className={destaque}>Assinar o {nome}</Checkout>
+      <Checkout plano={plano} pix className={s.pix}>Pagar com Pix, {PIX_PASS_DAYS} dias</Checkout>
     </div>
+  )
+}
+
+function Checkout({ plano, pix = false, className = '', children }: {
+  plano: PlanoPago; pix?: boolean; className?: string; children: React.ReactNode
+}) {
+  return (
+    <form action="/api/checkout" method="POST">
+      <input type="hidden" name="plan" value={plano} />
+      {pix && <input type="hidden" name="method" value="pix" />}
+      <button type="submit" className={`${s.botao} ${className}`}>{children}</button>
+    </form>
   )
 }

@@ -45,7 +45,7 @@ export const PLAN_FEATURES = {
     xp_completo:             false,
     rank_global:             false,
     trilhas:                 false,
-    grimorio:                false,
+    grimorio:                true,
     badges:                  false,
     acervo:                  true,
   },
