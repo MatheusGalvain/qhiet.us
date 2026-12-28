@@ -1,5 +1,6 @@
 'use client'
 
+import Imagem from '@/components/ui/Imagem'
 import { useState } from 'react'
 import Link from 'next/link'
 import BibliotecaGrid, { type Book } from './BibliotecaGrid'
@@ -385,7 +386,8 @@ function MiniBookCard({
         {/* Cover */}
         <div style={{ width: '100%', aspectRatio: '2/3', position: 'relative', overflow: 'hidden', background: 'var(--surface)' }}>
           {book.cover_url ? (
-            <img
+            <Imagem
+              sizes="(max-width: 640px) 45vw, 220px"
               src={book.cover_url}
               alt={book.title}
               style={{

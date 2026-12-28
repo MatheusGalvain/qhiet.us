@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { GravuraCategoria } from '@/components/home/simbolos'
+import Imagem from '@/components/ui/Imagem'
 import h from '@/components/home/home.module.css'
 import s from './categorias.module.css'
 
@@ -68,8 +69,7 @@ export default function ListaTransmissoes({ itens, categoria, label }: { itens: 
           <Link key={t.id} href={`/artigo/${t.slug}`} className={h.card}>
             {t.imagem ? (
               <div className={h.capa}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={t.imagem} alt="" loading="lazy" />
+                <Imagem src={t.imagem} alt="" sizes="(max-width: 640px) 55vw, (max-width: 1000px) 28vw, 18vw" />
               </div>
             ) : (
               <GravuraCategoria slug={categoria} numero={t.numero} className={h.gravura} />

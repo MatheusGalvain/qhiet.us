@@ -1,4 +1,4 @@
-import { createServiceClient } from './supabase/server'
+import { getCategorias } from './conteudo'
 
 export interface CategoryInfo {
   label: string
@@ -9,30 +9,17 @@ export interface CategoryInfo {
 
 export type CategoryLabelMap = Record<string, CategoryInfo>
 
-/** Fetches all categories and returns a slug → CategoryInfo map.
- *  Uses service client to bypass RLS — safe for server-side use only. */
+/** Mapa slug → nome e símbolo da categoria. Só no servidor. */
 export async function getCategoryLabelMap(): Promise<CategoryLabelMap> {
   try {
-    const service = createServiceClient()
-    const { data } = await service
-      .from('categories')
-      .select('id, slug, label, symbol, parent_id')
-
-    const idToSlug: Record<string, string> = {}
-    for (const cat of data ?? []) {
-      idToSlug[cat.id] = cat.slug
-    }
-
-    const map: CategoryLabelMap = {}
-    for (const cat of data ?? []) {
-      map[cat.slug] = {
-        label: cat.label,
-        symbol: cat.symbol,
-        parent_id: cat.parent_id ?? null,
-        parent_slug: cat.parent_id ? (idToSlug[cat.parent_id] ?? null) : null,
-      }
-    }
-    return map
+    const cats = await getCategorias()
+    const slugDe: Record<string, string> = Object.fromEntries(cats.map(c => [c.id, c.slug]))
+    return Object.fromEntries(cats.map(c => [c.slug, {
+      label: c.label,
+      symbol: c.symbol,
+      parent_id: c.parent_id ?? null,
+      parent_slug: c.parent_id ? slugDe[c.parent_id] ?? null : null,
+    }]))
   } catch {
     return {}
   }

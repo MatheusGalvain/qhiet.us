@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { revalidatePath, revalidateTag } from 'next/cache'
+import { limparConteudo } from '@/lib/conteudo'
 import { createHash, timingSafeEqual } from 'crypto'
 
 /** Compara o segredo em tempo constante. Sem segredo configurado, ninguém passa. */
@@ -37,6 +38,7 @@ export async function POST(request: NextRequest) {
 
   const pathsToRevalidate = customPaths.length > 0 ? customPaths : defaultPaths
 
+  limparConteudo()
   for (const path of pathsToRevalidate) {
     revalidatePath(path)
   }
@@ -65,6 +67,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
+  limparConteudo()
   revalidatePath(path)
   return NextResponse.json({ revalidated: true, path, timestamp: new Date().toISOString() })
 }

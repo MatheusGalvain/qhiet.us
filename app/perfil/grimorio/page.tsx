@@ -1,5 +1,7 @@
 import { redirect } from 'next/navigation'
-import { createClient, createServiceClient } from '@/lib/supabase/server'
+import { getAcervo, getNomesTrilhas } from '@/lib/conteudo'
+import { comConta } from '@/lib/sessao'
+import { createServiceClient } from '@/lib/supabase/server'
 import Link from 'next/link'
 import GrimoireList from '@/components/trilhas/GrimoireList'
 import ProfileSidebar from '@/components/perfil/ProfileSidebar'
@@ -9,48 +11,29 @@ import { canAccessAny, resolvePlans } from '@/lib/plans'
 export const revalidate = 0
 
 async function getData() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  const [conta, nomes] = await Promise.all([
+    comConta(async uid => {
+      const { data } = await createServiceClient()
+        .from('user_grimoire')
+        .select('trail_id, content, updated_at')
+        .eq('user_id', uid)
+        .not('content', 'eq', '')
+        .order('updated_at', { ascending: false })
+      return (data ?? []) as any[]
+    }),
+    getNomesTrilhas().catch(() => ({} as Record<string, any>)),
+  ])
+  if (!conta) redirect('/login')
 
-  const service = createServiceClient()
-
-  const { data: profile } = await service
-    .from('profiles')
-    .select('plan, plans, is_admin, name, email, xp_total')
-    .eq('id', user.id)
-    .single()
-
-  const activePlans = resolvePlans((profile as any)?.plans, (profile as any)?.plan)
+  const { perfil: profile, dados: grimoireRows } = conta
+  const activePlans = resolvePlans(profile?.plans, profile?.plan)
   if (!canAccessAny(activePlans, 'grimorio') && !profile?.is_admin) redirect('/membros?upgrade=true')
-
-  // Busca todas as anotações do usuário com info da trilha
-  const { data: grimoireRows } = await service
-    .from('user_grimoire')
-    .select('trail_id, content, updated_at')
-    .eq('user_id', user.id)
-    .not('content', 'eq', '')
-    .order('updated_at', { ascending: false })
-
-  // Busca títulos das trilhas
-  const trailIds = [...new Set((grimoireRows ?? []).map((r: any) => r.trail_id).filter(Boolean))]
-
-  let trailTitles: Record<string, string> = {}
-  if (trailIds.length > 0) {
-    const { data: trails } = await service
-      .from('trails')
-      .select('id, title')
-      .in('id', trailIds)
-    for (const t of trails ?? []) {
-      trailTitles[t.id] = t.title
-    }
-  }
 
   const entries = (grimoireRows ?? [])
     .filter((r: any) => r.trail_id && r.content?.trim())
     .map((r: any) => ({
       trail_id: r.trail_id,
-      trail_title: trailTitles[r.trail_id] ?? 'Trilha',
+      trail_title: nomes[r.trail_id]?.title ?? 'Trilha',
       content: r.content ?? '',
       updated_at: r.updated_at ?? null,
     }))
@@ -60,6 +43,7 @@ async function getData() {
 
 export default async function GrimorioPage() {
   const { entries, profile, activePlans } = await getData()
+  const totalObras = (await getAcervo().catch(() => [])).length || undefined
   const rank = getRank(profile?.xp_total ?? 0)
   const plan = (profile as any)?.plan ?? 'profano'
 
@@ -73,6 +57,7 @@ export default async function GrimorioPage() {
         isSubscriber={canAccessAny(activePlans, 'transmissoes_exclusivas')}
         rankName={rank.name}
         rankSymbol={(rank as any).symbol}
+        bookCount={totalObras}
       />
 
       <div style={{ padding: 'clamp(28px,4vw,48px) var(--px)', minWidth: 0 }}>

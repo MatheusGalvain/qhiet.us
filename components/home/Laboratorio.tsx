@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import Imagem from '@/components/ui/Imagem'
 import s from './home.module.css'
 
 /* x e y são porcentagens dentro da pintura. Para trocar um ponto, mude aqui. */
@@ -62,8 +63,7 @@ export default function Laboratorio() {
   return (
     <div className={s.lab} ref={area}>
       <div className={s.labImagem}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/assets/home/alquimista.jpg" alt="O Alquimista, de David Ryckaert III: um velho lê à luz de vela, entre livros, vasos e um forno aceso" />
+        <Imagem prioridade sizes="max(100vw, 90vh)" src="/assets/home/alquimista.jpg" alt="O Alquimista, de David Ryckaert III: um velho lê à luz de vela, entre livros, vasos e um forno aceso" />
         {PONTOS.map((pt, i) => (
           <button
             key={pt.slug}

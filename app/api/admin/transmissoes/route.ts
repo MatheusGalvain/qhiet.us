@@ -1,3 +1,4 @@
+import { comLimpeza } from '@/lib/conteudo'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 
@@ -31,7 +32,7 @@ export async function GET() {
 }
 
 // POST — create transmissão
-export async function POST(req: NextRequest) {
+export const POST = comLimpeza(async function (req: NextRequest) {
   const user = await assertAdmin()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
@@ -72,4 +73,4 @@ export async function POST(req: NextRequest) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(data, { status: 201 })
-}
+})

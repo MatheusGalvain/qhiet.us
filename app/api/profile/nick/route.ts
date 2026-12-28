@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { erroInterno } from '@/lib/seguranca'
+import { limparRanking } from '@/lib/conteudo'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 
 const COOLDOWN_DAYS = 20
@@ -65,5 +66,6 @@ export async function POST(req: NextRequest) {
     return erroInterno('profile/nick', dbError)
   }
 
+  limparRanking()
   return NextResponse.json({ ok: true, nick: trimmed })
 }

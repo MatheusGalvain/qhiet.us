@@ -1,4 +1,6 @@
-import { createClient, createServiceClient } from '@/lib/supabase/server'
+
+import { getRanking, noBuildAceita } from '@/lib/conteudo'
+import { BarraXp, SeSouEu } from '@/components/ranking/Eu'
 import HermesBot from '@/components/layout/HermesBot'
 import type { Metadata } from 'next'
 import { getCategoryLabelMap, resolveCategoryLabel } from '@/lib/getCategoryLabelMap'
@@ -8,16 +10,7 @@ export const metadata: Metadata = {
   description: 'Os buscadores mais dedicados do portal QHIETHUS — ranqueados por XP acumulado.',
 }
 
-export const revalidate = 300 // 5 min cache
-
-interface RankEntry {
-  rank: number
-  name: string
-  nick: string
-  xp_total: number
-  xp_by_domain: Record<string, number>
-  is_subscriber: boolean
-}
+export const revalidate = 60
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X',
   'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX',
@@ -36,57 +29,8 @@ function getFavoriteDomain(xp_by_domain: Record<string, number>): string | null 
 
 const RANK_SYMBOL: Record<number, string> = { 1: '◈', 2: '◉', 3: '◎' }
 
-async function getData() {
-  try {
-    const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-
-    // Use service client so ranking is always visible (even without login / RLS)
-    const service = createServiceClient()
-
-    // Try RPC first; fall back to direct query so it works even without the function
-    let entries: RankEntry[] = []
-    const { data: rpcData, error: rpcError } = await service.rpc('get_ranking', { p_limit: 50 })
-    if (!rpcError && rpcData) {
-      entries = (rpcData as RankEntry[]).filter(e => e.xp_total > 30)
-    } else {
-      // Direct query fallback — includes everyone with >30 XP
-      const { data: rows } = await service
-        .from('profiles')
-        .select('id, name, nick, xp_total, xp_by_domain, is_subscriber')
-        .gt('xp_total', 30)
-        .order('xp_total', { ascending: false })
-        .limit(50)
-      entries = (rows ?? []).map((r: { id: string; name: string; nick: string | null; xp_total: number; xp_by_domain: Record<string, number> | null; is_subscriber: boolean }, i: number) => ({
-        rank: i + 1,
-        name: r.name,
-        nick: r.nick ?? '',
-        xp_total: r.xp_total,
-        xp_by_domain: r.xp_by_domain ?? {},
-        is_subscriber: r.is_subscriber,
-      }))
-    }
-
-    // Find current user's rank if logged in (match by user id, not name)
-    let myRank: number | null = null
-    if (user) {
-      const { data: myProfile } = await service.from('profiles').select('nick, name').eq('id', user.id).single()
-      if (myProfile) {
-        const idx = entries.findIndex(e =>
-          (myProfile.nick && e.nick === myProfile.nick) || e.name === myProfile.name
-        )
-        if (idx >= 0) myRank = entries[idx].rank
-      }
-    }
-
-    return { entries, myRank, isLoggedIn: !!user }
-  } catch {
-    return { entries: [], myRank: null, isLoggedIn: false }
-  }
-}
-
 export default async function RankingPage() {
-  const [{ entries, myRank, isLoggedIn }, labelMap] = await Promise.all([getData(), getCategoryLabelMap()])
+  const [entries, labelMap] = await Promise.all([noBuildAceita(getRanking(), []), getCategoryLabelMap()])
 
   const top3 = entries.slice(0, 3)
   const rest = entries.slice(3)
@@ -128,7 +72,6 @@ export default async function RankingPage() {
           }} className="ranking-podium">
             {top3.map((entry) => {
               const fav = getFavoriteDomain(entry.xp_by_domain)
-              const isMe = entry.rank === myRank
               const symbol = RANK_SYMBOL[entry.rank] ?? '·'
               return (
                 <div
@@ -142,7 +85,6 @@ export default async function RankingPage() {
                       ? 'linear-gradient(180deg, rgba(176,42,30,0.04) 0%, transparent 100%)'
                       : 'transparent',
                     position: 'relative',
-                    ...(isMe ? { outline: '1px solid var(--red-dim)', outlineOffset: -1 } : {}),
                   }}
                 >
                   {/* Rank number */}
@@ -170,7 +112,10 @@ export default async function RankingPage() {
                       color: 'var(--cream)',
                     }}>
                       {entry.nick || 'Anônimo'}
-                      {isMe && <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, letterSpacing: 3, color: 'var(--red)', marginLeft: 12, textTransform: 'uppercase' }}>· Você</span>}
+                      <SeSouEu nick={entry.nick} nome={entry.name}>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, letterSpacing: 3, color: 'var(--red)', marginLeft: 12, textTransform: 'uppercase' }}>· Você</span>
+                        <span style={{ position: 'absolute', inset: 0, outline: '1px solid var(--red-dim)', outlineOffset: -1, pointerEvents: 'none' }} />
+                      </SeSouEu>
                     </span>
                   </div>
 
@@ -233,7 +178,6 @@ export default async function RankingPage() {
              {rest.map(entry => {
 
                 const percentage = (entry.xp_total / maxXP) * 100
-                const isMe = entry.rank === myRank
                 const fav = getFavoriteDomain(entry.xp_by_domain)
 
                 return (
@@ -249,16 +193,15 @@ export default async function RankingPage() {
                     }}
                   >
                     {/* Barra de XP */}
-                    <div
+                    <BarraXp
+                      nick={entry.nick}
+                      nome={entry.name}
                       style={{
                         position: 'absolute',
                         top: 0,
                         left: 0,
                         height: '100%',
                         width: `${percentage}%`,
-                        background: isMe
-                          ? 'linear-gradient(90deg, rgba(176,42,30,0.6), rgba(176,42,30,0.2))'
-                          : 'linear-gradient(90deg, rgba(40,120,60,0.7), rgba(40,120,60,0.2))',
                         transition: 'width .4s ease',
                       }}
                     />
@@ -292,7 +235,7 @@ export default async function RankingPage() {
                           {entry.nick || entry.name}
                         </span>
 
-                        {isMe && (
+                        <SeSouEu nick={entry.nick} nome={entry.name}>
                           <span style={{
                             fontSize: 10,
                             color: 'var(--red)',
@@ -301,7 +244,7 @@ export default async function RankingPage() {
                           }}>
                             VOCÊ
                           </span>
-                        )}
+                        </SeSouEu>
 
                         {fav && (
                           <span style={{

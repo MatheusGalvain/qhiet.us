@@ -1,10 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import HermesBot from '@/components/layout/HermesBot'
-import { createClient, createServiceClient } from '@/lib/supabase/server'
+import { getTransmissoes, getTrilhas } from '@/lib/conteudo'
+import { comConta } from '@/lib/sessao'
 import { PLAN_META, resolvePlans } from '@/lib/plans'
 import { getActivePixPasses, PIX_PASS_DAYS } from '@/lib/pix'
 import { hasLiveSubscription } from '@/lib/stripe/client'
+import Imagem from '@/components/ui/Imagem'
 import type { Plan } from '@/types'
 import s from '@/components/membros/membros.module.css'
 
@@ -25,43 +27,33 @@ interface Conta {
   noCartao: boolean    // tem assinatura viva no Stripe
 }
 
-async function getConta(): Promise<Conta> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { logado: false, ativos: [], pix: [], noCartao: false }
+async function getContaDaPagina(): Promise<Conta> {
+  const conta = await comConta(async uid => {
+    const pix = await getActivePixPasses(uid).then(ps => ps.map(p => p.plan as string)).catch(() => [] as string[])
+    return { pix }
+  })
+  if (!conta) return { logado: false, ativos: [], pix: [], noCartao: false }
 
-  const { data } = await supabase
-    .from('profiles').select('plan, plans, stripe_subscription_id').eq('id', user.id).single()
-  const perfil = data as any
-  const ativos = resolvePlans(perfil?.plans, perfil?.plan).filter(p => p !== 'profano')
-  const [pix, noCartao] = await Promise.all([
-    getActivePixPasses(user.id).then(ps => ps.map(p => p.plan as string)).catch(() => [] as string[]),
-    ativos.length > 0 && perfil?.stripe_subscription_id
-      ? Promise.resolve(hasLiveSubscription(perfil.stripe_subscription_id)).catch(() => true)
-      : false,
-  ])
-  return { logado: true, ativos, pix, noCartao: Boolean(noCartao) }
+  const ativos = resolvePlans(conta.perfil?.plans, conta.perfil?.plan).filter(p => p !== 'profano')
+  const assinatura = conta.perfil?.stripe_subscription_id
+  const noCartao = ativos.length > 0 && assinatura
+    ? await Promise.resolve(hasLiveSubscription(assinatura)).catch(() => true)
+    : false
+  return { logado: true, ativos, pix: conta.dados.pix, noCartao: Boolean(noCartao) }
 }
 
 async function getVitrine() {
-  const vazio = { exclusivas: [] as any[], totalExclusivas: 0, trilhas: [] as any[] }
   try {
-    const service = createServiceClient()
-    const [exclusivas, trilhas] = await Promise.all([
-      service.from('transmissoes').select('id, slug, title, read_time_minutes', { count: 'exact' })
-        .eq('status', 'published').eq('access', 'locked')
-        .order('published_at', { ascending: false }).order('number', { ascending: false }).limit(5),
-      service.from('trails').select('id, title, is_free, trail_transmissoes(count)')
-        .eq('is_published', true).order('order_index').limit(5),
-    ])
+    const [transmissoes, trilhas] = await Promise.all([getTransmissoes(), getTrilhas()])
+    const exclusivas = transmissoes.filter(t => t.access === 'locked')
     return {
-      exclusivas: exclusivas.data ?? [],
-      totalExclusivas: exclusivas.count ?? 0,
-      trilhas: trilhas.data ?? [],
+      exclusivas: exclusivas.slice(0, 5),
+      totalExclusivas: exclusivas.length,
+      trilhas: trilhas.slice(0, 5).map(t => ({ ...t, trail_transmissoes: [{ count: t.trail_transmissoes?.length ?? 0 }] })),
     }
   } catch (erro) {
     console.error('[membros] falha ao carregar a vitrine', erro)
-    return vazio
+    return { exclusivas: [] as any[], totalExclusivas: 0, trilhas: [] as any[] }
   }
 }
 
@@ -88,7 +80,7 @@ const DUVIDAS: Array<{ p: string; r: React.ReactNode }> = [
 ]
 
 export default async function MembrosPage({ searchParams }: { searchParams: { error?: string } }) {
-  const [conta, vitrine] = await Promise.all([getConta(), getVitrine()])
+  const [conta, vitrine] = await Promise.all([getContaDaPagina(), getVitrine()])
   const ehAdepto = conta.ativos.includes('adepto')
   const aviso =
     searchParams?.error === 'stripe'           ? 'Não conseguimos abrir o pagamento agora. Tente de novo em instantes.'
@@ -104,8 +96,7 @@ export default async function MembrosPage({ searchParams }: { searchParams: { er
       {/* ═══ ABERTURA ═══ */}
       <header className={s.topo}>
         <div className={s.topoImagem}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/assets/membros/alquimista-teniers.jpg" alt="O Alquimista, de David Teniers, o Jovem: um velho de gorro lê um livro enquanto mistura uma receita" />
+          <Imagem prioridade sizes="(max-width: 1000px) 100vw, 60vw" src="/assets/membros/alquimista-teniers.jpg" alt="O Alquimista, de David Teniers, o Jovem: um velho de gorro lê um livro enquanto mistura uma receita" />
         </div>
         <div className={s.topoTexto}>
           <h1>A porta<br />está aberta</h1>
@@ -183,8 +174,7 @@ export default async function MembrosPage({ searchParams }: { searchParams: { er
             <p>Obras de hermetismo, alquimia, cabala e tarot para ler no navegador, continuando de onde você parou.</p>
             <p className={s.mono}>Adepto e Acervo</p>
           </div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className={s.banner} src="/assets/acervo.png" alt="Acervo: cidade antiga em chamas à beira d’água" loading="lazy" />
+          <Imagem className={s.banner} sizes="(max-width: 1000px) 100vw, 60vw" src="/assets/acervo.png" alt="Acervo: cidade antiga em chamas à beira d’água" />
         </div>
 
         <div className={s.listas}>

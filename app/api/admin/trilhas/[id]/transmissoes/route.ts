@@ -1,3 +1,4 @@
+import { comLimpeza } from '@/lib/conteudo'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 
@@ -10,7 +11,7 @@ async function checkAdmin() {
 }
 
 // POST — adiciona transmissão à trilha
-export async function POST(
+export const POST = comLimpeza(async function (
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
@@ -46,10 +47,10 @@ export async function POST(
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 })
   return NextResponse.json(data)
-}
+})
 
 // PATCH — edita transmissão (título, conteúdo, ordem, tempo)
-export async function PATCH(
+export const PATCH = comLimpeza(async function (
   request: NextRequest,
   { params: _ }: { params: { id: string } }
 ) {
@@ -78,10 +79,10 @@ export async function PATCH(
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(data)
-}
+})
 
 // DELETE — remove transmissão
-export async function DELETE(
+export const DELETE = comLimpeza(async function (
   request: NextRequest,
   { params: _ }: { params: { id: string } }
 ) {
@@ -97,4 +98,4 @@ export async function DELETE(
   const { error } = await supabase.from('trail_transmissoes').delete().eq('id', txId)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ success: true })
-}
+})

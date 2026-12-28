@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import s from './conta.module.css'
 
 interface Props {
   fromPlan: 'iniciado' | 'acervo'
@@ -26,15 +27,9 @@ export default function UpgradeButton({ fromPlan }: Props) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        style={{
-          display: 'block', width: '100%', padding: '12px',
-          textAlign: 'center', fontFamily: 'var(--font-mono)',
-          fontSize: 11, letterSpacing: 3, textTransform: 'uppercase',
-          background: 'transparent', border: '1px solid var(--gold-dim)',
-          color: 'var(--gold)', cursor: 'pointer', marginBottom: 16,
-        }}
+        className={`${s.botao} ${s.principal}`}
       >
-        ✦ Fazer upgrade para Adepto — pague só a diferença →
+        Passar para o Adepto
       </button>
 
       {/* Modal */}

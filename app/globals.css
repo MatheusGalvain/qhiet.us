@@ -1,5 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Sorts+Mill+Goudy:ital@0;1&family=DM+Mono:wght@300&family=Playfair+Display:ital,wght@0,900;1,400&family=IM+Fell+English:ital@0;1&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&display=swap');
+@import './fontes.css';
 
 @tailwind base;
 @tailwind components;
@@ -31,7 +30,6 @@
   --font-body-article: 'Source Serif 4', serif;
   --font-mono: 'DM Mono', monospace;
   --font-serif: 'Bebas Neue', sans-serif;
-  --font-fell: 'IM Fell English', serif;
 }
 
 /* ═══════════════════════════════════════
@@ -58,16 +56,27 @@ body {
 /* ═══════════════════════════════════════
    NOISE OVERLAY (applies globally via layout)
 ═══════════════════════════════════════ */
+/* Esqueleto do perfil enquanto os dados chegam */
+.esqueleto { background: #16120e; border-radius: 3px; animation: esqueleto 1.4s ease-in-out infinite alternate; }
+@keyframes esqueleto { to { opacity: .45; } }
+
+/* Fio no topo quando uma página demora a abrir */
+.fio { position: fixed; z-index: 10000; top: 0; left: 0; right: 0; height: 2px; background: var(--gold); transform-origin: 0 50%; animation: fio 8s cubic-bezier(.1, .7, .2, 1) both; }
+@keyframes fio { from { transform: scaleX(0); } to { transform: scaleX(.94); } }
+@media (prefers-reduced-motion: reduce) { .esqueleto { animation: none; } .fio { animation-duration: .01s; } }
+
 .noise-overlay {
-  content: '';
+  /* Textura pronta. O filtro calculado com mix-blend-mode refazia a tela toda a cada quadro da rolagem. */
   position: fixed;
   inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
+  background: url('/assets/leve/ruido.png');
   pointer-events: none;
   z-index: 9999;
-  opacity: 0.5;
-  mix-blend-mode: overlay;
 }
+
+/* Conta ainda chegando: não mostra "Entrar" para quem já entrou (components/layout/Conta.tsx) */
+html[data-conta] .nav-desktop-right > a,
+html[data-conta] .mobile-drawer-actions > a { visibility: hidden; }
 
 /* ═══════════════════════════════════════
    TYPOGRAPHY UTILITIES
@@ -76,7 +85,6 @@ body {
 .font-body    { font-family: var(--font-body); }
 .font-mono    { font-family: var(--font-mono); }
 .font-serif   { font-family: var(--font-serif); }
-.font-fell    { font-family: var(--font-fell); }
 
 /* ═══════════════════════════════════════
    WORDMARK
@@ -851,8 +859,55 @@ body {
    PROFILE LAYOUT — tabs on mobile
 ═══════════════════════════════════════ */
 .profile-layout {
+  /* Paleta completa do mockup — escopada só no /perfil (resto do site inalterado) */
+  --ink: #0b0a08;
+  --bg: #0b0a08;
+  --cream: #ece3d4;
+  --cream-dim: #c6bfb1;
+  --muted: #9a948a;
+  --faint: #2a2420;
+  --faint-col: #6f685f;
+  --gold: #c9a67a;
+  --gold-cl: #ecd6b4;
+  --gold-dim: #4a3a1e;
+  --ice: #e9edef;
+  position: relative;
   display: flex;
   min-height: calc(100vh - var(--nav-h));
+}
+/* O brilho acompanha a tela. Com background-attachment: fixed, a página inteira era redesenhada a cada quadro da rolagem. */
+.profile-layout > .profile-brilho { position: absolute; inset: 0; z-index: -1; overflow: clip; background: #0b0a08; pointer-events: none; }
+.profile-brilho > div {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  background:
+    radial-gradient(1100px 560px at 82% 0, rgba(201,166,122,.12), transparent 58%),
+    radial-gradient(820px 520px at 6% 2%, rgba(176,42,30,.05), transparent 55%);
+}
+/* tira a caixa da classe antiga e ajusta a sidebar p/ o tom do mockup */
+.profile-layout .xp-hero-grid { border: 0; margin-bottom: 0; }
+.profile-layout .profile-sidebar { background: linear-gradient(180deg, #0e0c0b, #0a0908); border-right-color: #2a2420; }
+.profile-layout .books-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+/* Pulso do rank atual (branco gélido) */
+@keyframes pulseIce {
+  0%, 100% { box-shadow: 0 0 0 5px rgba(233,237,239,.10), 0 0 14px 2px rgba(233,237,239,.35); }
+  50% { box-shadow: 0 0 0 9px rgba(233,237,239,.05), 0 0 28px 8px rgba(233,237,239,.62); }
+}
+.rank-now {
+  box-shadow: 0 0 0 5px rgba(233,237,239,.10), 0 0 16px 3px rgba(233,237,239,.4);
+  animation: pulseIce 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) { .rank-now { animation: none; } }
+/* Botão premium dourado dentro do perfil/trilhas */
+.profile-layout .btn-primary {
+  background: linear-gradient(135deg, #d7b65a 0%, #9c7b45 100%);
+  color: #140e07;
+  box-shadow: 0 0 20px rgba(201,166,122,0.28), inset 0 1px 0 rgba(255,255,255,0.14);
+}
+.profile-layout .btn-primary:hover {
+  background: linear-gradient(135deg, #e6cba0 0%, #ad8a50 100%);
+  box-shadow: 0 0 26px rgba(201,166,122,0.4);
 }
 .profile-layout > div {
   flex: 1;
@@ -1818,9 +1873,13 @@ body {
 .profile-sidebar::-webkit-scrollbar-track { background: transparent; }
 .profile-sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 2px; }
 
+.snl-group {
+  font-family: var(--font-mono); font-size: 9px; letter-spacing: 2.5px;
+  text-transform: uppercase; color: var(--faint-col); padding: 12px 28px 4px;
+}
 .sidebar-nav-link {
   display: flex; align-items: center; gap: 12px;
-  padding: 11px 28px;
+  padding: 8px 28px;
   font-family: var(--font-mono); font-size: 11px; letter-spacing: 3px;
   text-transform: uppercase; color: var(--muted); text-decoration: none;
   transition: color .18s, background .18s, border-color .18s;

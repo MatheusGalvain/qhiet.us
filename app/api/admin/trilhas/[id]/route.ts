@@ -1,3 +1,4 @@
+import { comLimpeza } from '@/lib/conteudo'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 
@@ -30,7 +31,7 @@ export async function GET(
 }
 
 // PATCH — atualiza campos da trilha
-export async function PATCH(
+export const PATCH = comLimpeza(async function (
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
@@ -64,10 +65,10 @@ export async function PATCH(
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(data)
-}
+})
 
 // DELETE — remove trilha (cascade elimina transmissões + progresso)
-export async function DELETE(
+export const DELETE = comLimpeza(async function (
   _request: NextRequest,
   { params }: { params: { id: string } }
 ) {
@@ -78,4 +79,4 @@ export async function DELETE(
   const { error } = await supabase.from('trails').delete().eq('id', params.id)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ success: true })
-}
+})

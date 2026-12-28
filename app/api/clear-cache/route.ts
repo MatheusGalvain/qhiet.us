@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
+import { limparConteudo, limparRanking } from '@/lib/conteudo'
 import { createClient } from '@/lib/supabase/server'
 
 const PATHS = ['/', '/transmissoes', '/membros', '/ranking', '/categorias']
@@ -16,6 +17,8 @@ export async function GET(request: NextRequest) {
   }
 
   // Revalida todas as páginas principais
+  limparConteudo()
+  limparRanking()
   for (const path of PATHS) revalidatePath(path)
 
   // Retorna HTML simples para poder visitar no browser

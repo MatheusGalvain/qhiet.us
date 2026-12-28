@@ -1,6 +1,7 @@
 'use client'
 
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react'
+import Imagem from '@/components/ui/Imagem'
 import s from './acesso.module.css'
 
 const CENAS = {
@@ -27,8 +28,7 @@ export function PaginaAcesso({ cena, children }: { cena: keyof typeof CENAS; chi
   return (
     <div className={s.pagina}>
       <aside className={cena === 'recuperar' ? s.cena : `${s.cena} ${s.alto} ${cena === 'entrar' ? s.noite : ''}`}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img key={c.imagem} src={c.imagem} alt="" style={{ objectPosition: c.foco }} />
+        <Imagem key={c.imagem} prioridade src={c.imagem} alt="" sizes="(max-width: 900px) 100vw, 50vw" style={{ objectPosition: c.foco }} />
         <div>
           <p className={s.cenaTitulo}>{c.titulo}</p>
           <p className={s.cenaTexto}>{c.texto}</p>

@@ -5,13 +5,14 @@ import HermesBot from '@/components/layout/HermesBot'
 import FaixaCategoria, { Icone } from '@/components/categorias/FaixaCategoria'
 import ListaTransmissoes, { type ItemCategoria } from '@/components/categorias/ListaTransmissoes'
 import { textos, visualDe, type CamposVisuais } from '@/components/categorias/visual'
+import Imagem from '@/components/ui/Imagem'
 import s from '@/components/categorias/categorias.module.css'
 import { GravuraCategoria } from '@/components/home/simbolos'
 import { sanitizeHtml } from '@/lib/sanitize'
-import { createClient, createServiceClient } from '@/lib/supabase/server'
+import { getCategorias, getTextoCategoria, getTransmissoes, noBuildAceita } from '@/lib/conteudo'
 import { CATEGORY_META } from '@/types'
 
-export const revalidate = 0
+export const revalidate = 300
 
 interface PageProps { params: { slug: string } }
 interface Categoria extends CamposVisuais { slug: string; label: string; symbol?: string | null }
@@ -26,18 +27,15 @@ interface CategoryContent {
 
 export async function generateStaticParams() {
   try {
-    const service = createServiceClient()
-    const { data } = await service.from('categories').select('slug')
-    if (data && data.length > 0) return data.map((row: { slug: string }) => ({ slug: row.slug }))
+    const cats = await getCategorias()
+    if (cats.length > 0) return cats.map(c => ({ slug: c.slug as string }))
   } catch {}
   return Object.keys(CATEGORY_META).map(slug => ({ slug }))
 }
 
 async function getCategoria(slug: string): Promise<Categoria | null> {
-  try {
-    const { data } = await createServiceClient().from('categories').select('*').eq('slug', slug).single()
-    if (data) return data as Categoria
-  } catch {}
+  const doBanco = (await noBuildAceita(getCategorias(), [])).find(c => c.slug === slug)
+  if (doBanco) return doBanco as Categoria
   const fixa = CATEGORY_META[slug as keyof typeof CATEGORY_META]
   return fixa ? { slug, label: fixa.label, symbol: fixa.symbol } : null
 }
@@ -52,20 +50,12 @@ async function getData(slug: string) {
   const cat = await getCategoria(slug)
   if (!cat) return null
 
-  const supabase = await createClient()
-  const [{ data: linhas }, { data: conteudo }, { data: ativas }] = await Promise.all([
-    supabase
-      .from('transmissoes')
-      .select('id, slug, number, title, access, read_time_minutes, image_url')
-      .contains('categories', [slug])
-      .eq('status', 'published')
-      .order('published_at', { ascending: false })
-      .order('number', { ascending: false }),
-    supabase.from('category_content').select('*').eq('category', slug).single(),
-    createServiceClient().from('categories').select('*').eq('active', true).order('sort_order'),
-  ])
+  const [publicadas, conteudo, todas] = await noBuildAceita(
+    Promise.all([getTransmissoes(), getTextoCategoria(slug), getCategorias()]), [[], null, []])
+  const linhas = publicadas.filter(t => (t.categories ?? []).includes(slug))
+  const ativas = todas.filter(c => c.active)
 
-  const itens: ItemCategoria[] = ((linhas ?? []) as any[]).map(t => {
+  const itens: ItemCategoria[] = linhas.map(t => {
     const titulo = String(t.title ?? '').trim()
     const corte = titulo.indexOf(': ')
     return {
@@ -81,7 +71,7 @@ async function getData(slug: string) {
   })
 
   // Convite do fim da página: a categoria seguinte, voltando à primeira depois da última
-  const lista = (ativas ?? []) as Categoria[]
+  const lista = ativas as Categoria[]
   const proxima = lista[(lista.findIndex(c => c.slug === slug) + 1) % (lista.length || 1)]
 
   const c = conteudo as CategoryContent | null
@@ -107,8 +97,7 @@ export default async function CategoriaPage({ params }: PageProps) {
       <header className={s.topo}>
         <div className={s.faixaImagem}>
           {v.imagem ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={v.imagem} alt={v.alt} style={{ objectPosition: `50% ${v.foco}%` }} />
+            <Imagem prioridade src={v.imagem} alt={v.alt} sizes="(max-width: 767px) 100vw, 60vw" style={{ objectPosition: `50% ${v.foco}%` }} />
           ) : (
             <GravuraCategoria slug={cat.slug} numero={1} className={s.gravura} />
           )}
@@ -154,8 +143,7 @@ export default async function CategoriaPage({ params }: PageProps) {
             {figuras.map((f, i) => (
               <article key={i} className={s.figura}>
                 {f.image_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={f.image_url} alt={f.name} loading="lazy" />
+                  <Imagem src={f.image_url} alt={f.name} sizes="(max-width: 640px) 50vw, 300px" />
                 ) : (
                   <GravuraCategoria slug={cat.slug} numero={i} />
                 )}

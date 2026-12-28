@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/server'
+import { limparRanking } from '@/lib/conteudo'
 
 /**
  * DELETE /api/account/delete
@@ -90,6 +91,7 @@ export async function DELETE(request: NextRequest) {
     ])
 
     await service.from('profiles').delete().eq('id', user.id)
+    limparRanking() // quem saiu some do ranking na hora
 
     // Delete the Supabase Auth user — this invalidates all sessions
     const { error: deleteError } = await service.auth.admin.deleteUser(user.id)

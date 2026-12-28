@@ -1,11 +1,9 @@
 import type { Metadata } from 'next'
 import './globals.css'
 import NoiseOverlay from '@/components/layout/NoiseOverlay'
-import Nav from '@/components/layout/Nav'
+import { ContaProvider, NavConta } from '@/components/layout/Conta'
+import Adiantar from '@/components/layout/Adiantar'
 import Footer from '@/components/layout/Footer'
-import { createClient } from '@/lib/supabase/server'
-import { canAccessAny, resolvePlans } from '@/lib/plans'
-import type { Profile } from '@/types'
 import { Analytics } from "@vercel/analytics/next"
 import { SpeedInsights } from "@vercel/speed-insights/next"
 import Cookies from '@/components/layout/Cookies'
@@ -23,7 +21,8 @@ export const metadata: Metadata = {
   description: DESCRICAO,
   applicationName: 'QHIETHUS',
   keywords: ['qhiethus', 'hermetismo', 'gnose', 'gnosticismo', 'alquimia', 'cabala', 'kabbalah', 'tarot', 'rosacruz', 'ocultismo', 'esoterismo'],
-  alternates: { canonical: '/' },
+  // './' = o endereço da própria página. Com '/', todas diziam ao Google que eram a home.
+  alternates: { canonical: './' },
   icons: { icon: '/favicon.ico' },
   robots: {
     index: true, follow: true,
@@ -60,44 +59,29 @@ const JSON_LD = {
   ],
 }
 
-export default async function RootLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
-  // Fetch minimal profile data needed for Nav (name, plan badge, grimório access)
-  let profile: Profile | null = null
-  let canUseGrimorio = false
-  try {
-    const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-    if (user) {
-      const { data } = await supabase
-        .from('profiles')
-        .select('name, plan, plans, is_admin')
-        .eq('id', user.id)
-        .single()
-      if (data) {
-        profile = data as unknown as Profile
-        const activePlans = resolvePlans((data as any).plans, (data as any).plan)
-        canUseGrimorio = (data as any).is_admin || canAccessAny(activePlans, 'grimorio')
-      }
-    }
-  } catch {
-    // Not authenticated — render without profile
-  }
+// Quem está logado não vê "Entrar" piscar enquanto a conta carrega (ver components/layout/Conta.tsx)
+const MARCA_CONTA = `if(/(^|;\\s*)sb-[^=;]+-auth-token(\\.\\d+)?=/.test(document.cookie))document.documentElement.setAttribute('data-conta','')`
 
+/* Nada aqui lê cookies: é isso que permite às páginas públicas ficarem prontas em cache. */
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" suppressHydrationWarning>
       <head>
+        <link rel="preload" href="/fonts/bebas-neue-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/source-serif-4-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/dm-mono-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <script dangerouslySetInnerHTML={{ __html: MARCA_CONTA }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
       </head>
       <body>
         <NoiseOverlay />
-        <Nav profile={profile} canUseGrimorio={canUseGrimorio} />
-        <main>{children}</main>
+        <ContaProvider>
+          <NavConta />
+          <main>{children}</main>
+        </ContaProvider>
         <Footer />
         <Cookies />
+        <Adiantar />
         <Analytics />
         <SpeedInsights />
       </body>

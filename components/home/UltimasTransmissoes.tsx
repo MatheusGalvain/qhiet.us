@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { GravuraCategoria, IconeCategoria } from './simbolos'
+import Imagem from '@/components/ui/Imagem'
 import s from './home.module.css'
 
 export interface CardHome {
@@ -66,8 +67,7 @@ export default function UltimasTransmissoes({ categorias, todas, porCategoria, t
           <Link key={t.id} href={`/artigo/${t.slug}`} className={s.card}>
             {t.imagem ? (
               <div className={s.capa}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={t.imagem} alt="" loading="lazy" />
+                <Imagem src={t.imagem} alt="" sizes="(max-width: 640px) 55vw, (max-width: 1000px) 28vw, 18vw" />
               </div>
             ) : (
               <GravuraCategoria slug={t.categoria} numero={t.numero} className={s.gravura} />

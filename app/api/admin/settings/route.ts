@@ -1,7 +1,8 @@
+import { comLimpeza } from '@/lib/conteudo'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 
-export async function POST(req: NextRequest) {
+export const POST = comLimpeza(async function (req: NextRequest) {
   // Auth check — must be admin
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -23,4 +24,4 @@ export async function POST(req: NextRequest) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ ok: true })
-}
+})

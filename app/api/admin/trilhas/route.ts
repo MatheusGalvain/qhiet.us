@@ -1,3 +1,4 @@
+import { comLimpeza } from '@/lib/conteudo'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 
@@ -25,7 +26,7 @@ export async function GET() {
 }
 
 // POST — cria nova trilha
-export async function POST(request: NextRequest) {
+export const POST = comLimpeza(async function (request: NextRequest) {
   const admin = await checkAdmin()
   if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
@@ -55,4 +56,4 @@ export async function POST(request: NextRequest) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 })
   return NextResponse.json(data)
-}
+})

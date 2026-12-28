@@ -1,3 +1,4 @@
+import { comLimpeza } from '@/lib/conteudo'
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { createClient } from '@/lib/supabase/server'
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
 }
 
 // POST /api/admin/quiz  — upsert quiz for a transmissão
-export async function POST(request: NextRequest) {
+export const POST = comLimpeza(async function (request: NextRequest) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -52,10 +53,10 @@ export async function POST(request: NextRequest) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(data)
-}
+})
 
 // DELETE /api/admin/quiz?transmissao_id=xxx
-export async function DELETE(request: NextRequest) {
+export const DELETE = comLimpeza(async function (request: NextRequest) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -71,4 +72,4 @@ export async function DELETE(request: NextRequest) {
   await service.from('quizzes').delete().eq('transmissao_id', transmissaoId)
 
   return NextResponse.json({ ok: true })
-}
+})

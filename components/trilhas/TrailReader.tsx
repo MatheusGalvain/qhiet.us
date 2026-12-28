@@ -124,9 +124,9 @@ export default function TrailReader({
   // Renderiza markdown básico
   function renderContent(text: string) {
     return text.split('\n').map((line, i) => {
-      if (line.startsWith('### ')) return <h3 key={i} style={{ fontFamily: 'var(--font-display)', fontSize: 18, color: 'var(--cream)', letterSpacing: 2, marginTop: 24, marginBottom: 8 }}>{line.slice(4)}</h3>
-      if (line.startsWith('## '))  return <h2 key={i} style={{ fontFamily: 'var(--font-display)', fontSize: 22, color: 'var(--cream)', letterSpacing: 2, marginTop: 32, marginBottom: 10 }}>{line.slice(3)}</h2>
-      if (line.startsWith('# '))   return <h1 key={i} style={{ fontFamily: 'var(--font-display)', fontSize: 28, color: 'var(--cream)', letterSpacing: 3, marginTop: 32, marginBottom: 12 }}>{line.slice(2)}</h1>
+      if (line.startsWith('### ')) return <h3 key={i} style={{ fontFamily: 'var(--font-display)', fontSize: 21, color: 'var(--cream)', letterSpacing: 2, marginTop: 28, marginBottom: 8 }}>{line.slice(4)}</h3>
+      if (line.startsWith('## '))  return <h2 key={i} style={{ fontFamily: 'var(--font-display)', fontSize: 26, color: 'var(--cream)', letterSpacing: 2, marginTop: 34, marginBottom: 10 }}>{line.slice(3)}</h2>
+      if (line.startsWith('# '))   return <h1 key={i} style={{ fontFamily: 'var(--font-display)', fontSize: 32, color: 'var(--cream)', letterSpacing: 3, marginTop: 34, marginBottom: 12 }}>{line.slice(2)}</h1>
       if (line.startsWith('---'))  return <hr key={i} style={{ border: 'none', borderTop: '1px solid var(--faint)', margin: '24px 0' }} />
       if (line.trim() === '')      return <div key={i} style={{ height: 12 }} />
       const formatted = line
@@ -134,7 +134,7 @@ export default function TrailReader({
         .replace(/\*\*(.+?)\*\*/g, '<strong style="color:var(--cream)">$1</strong>')
         .replace(/\*(.+?)\*/g, '<em>$1</em>')
         .replace(/`(.+?)`/g, '<code style="fontFamily:monospace;background:rgba(255,255,255,0.06);padding:1px 6px;fontSize:13px">$1</code>')
-      return <p key={i} style={{ fontFamily: 'var(--font-body)', fontSize: 18, color: 'var(--muted)', lineHeight: 1.5, marginBottom: 0 }} dangerouslySetInnerHTML={{ __html: formatted }} />
+      return <p key={i} style={{ fontFamily: 'var(--font-body)', fontSize: 20, color: 'var(--cream-dim, #c6bfb1)', lineHeight: 1.75, marginBottom: 14 }} dangerouslySetInnerHTML={{ __html: formatted }} />
     })
   }
 
@@ -196,10 +196,10 @@ export default function TrailReader({
               <button onClick={onBackToSection} style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: 16, padding: 0, flexShrink: 0, marginTop: 1 }}>←</button>
             )}
             <div style={{ minWidth: 0 }}>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, letterSpacing: 2, color: 'var(--muted)', textTransform: 'uppercase', display: 'block', marginBottom: 3 }}>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: 2, color: 'var(--muted)', textTransform: 'uppercase', display: 'block', marginBottom: 5 }}>
                 {sectionTitle ? `${sectionTitle} · ` : ''}{String(currentIndex + 1).padStart(2, '0')}/{String(totalCount).padStart(2, '0')}
               </span>
-              <span style={{ fontFamily: 'var(--font-display)', fontSize: 14, color: 'var(--cream)', letterSpacing: 1, display: 'block', lineHeight: 1.3, wordBreak: 'break-word' }}>
+              <span style={{ fontFamily: 'var(--font-display)', fontSize: 21, color: 'var(--cream)', letterSpacing: 1, display: 'block', lineHeight: 1.15, wordBreak: 'break-word' }}>
                 {tx.title}
               </span>
             </div>

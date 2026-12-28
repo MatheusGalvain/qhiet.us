@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { erroInterno } from '@/lib/seguranca'
+import { limparRanking } from '@/lib/conteudo'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 
 export async function POST(req: NextRequest) {
@@ -24,5 +25,6 @@ export async function POST(req: NextRequest) {
 
   if (dbError) return erroInterno('profile/name', dbError)
 
+  limparRanking()
   return NextResponse.json({ ok: true, name: trimmed })
 }

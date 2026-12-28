@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server'
+import { getConta } from '@/lib/sessao'
 import HermesBot from '@/components/layout/HermesBot'
 import ContactForm from './ContactForm'
 import type { Metadata } from 'next'
@@ -12,21 +12,11 @@ export default async function FaleConoscoPage() {
   let emailLocked  = false
 
   try {
-    const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-
-    if (user) {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('name, email')
-        .eq('id', user.id)
-        .single()
-
-      if (profile) {
-        initialName  = profile.name  ?? ''
-        initialEmail = profile.email ?? user.email ?? ''
-        emailLocked  = true
-      }
+    const conta = await getConta()
+    if (conta?.perfil) {
+      initialName  = conta.perfil.name  ?? ''
+      initialEmail = conta.perfil.email ?? conta.user.email ?? ''
+      emailLocked  = true
     }
   } catch {
     // silently ignore — page still works for logged-out users

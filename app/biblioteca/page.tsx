@@ -1,4 +1,6 @@
-import { createClient, createServiceClient } from '@/lib/supabase/server'
+import { getAcervo, getCategoriasAcervo } from '@/lib/conteudo'
+import { comConta } from '@/lib/sessao'
+import { createServiceClient } from '@/lib/supabase/server'
 import { canAccessAny, resolvePlans } from '@/lib/plans'
 import Link from 'next/link'
 import HermesBot from '@/components/layout/HermesBot'
@@ -9,54 +11,28 @@ export const revalidate = 0
 export const metadata: Metadata = { title: 'Biblioteca', description: 'Acervo de livros esotéricos em PDF — Hermetismo, Cabala, Alquimia, Tarot e mais.' }
 
 async function getData() {
-  const supabase = await createClient()
-  const service  = createServiceClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  let userId: string | null = null
-  let hasAccess = false
-  if (user) {
-    const { data: profile } = await supabase.from('profiles').select('plan, plans').eq('id', user.id).single()
-    userId = user.id
-    const activePlans = resolvePlans((profile as any)?.plans, (profile as any)?.plan)
-    hasAccess = canAccessAny(activePlans, 'acervo')
-  }
-
-  // Fetch all published books
-  const { data: allBooksRaw } = await service
-    .from('biblioteca')
-    .select('id, title, author, year, category, era, description, cover_url, created_at')
-    .eq('is_published', true)
-    .order('order_index', { ascending: true })
-    .order('created_at', { ascending: false })
-
-  const allBooks = allBooksRaw ?? []
+  const [allBooks, categories, conta] = await Promise.all([
+    getAcervo(),
+    getCategoriasAcervo(),
+    comConta(async uid => {
+      const { data } = await createServiceClient()
+        .from('biblioteca_progress').select('book_id, current_page, total_pages').eq('user_id', uid)
+      return (data ?? []) as any[]
+    }),
+  ])
+  const hasAccess = !!conta && canAccessAny(resolvePlans(conta.perfil?.plans, conta.perfil?.plan), 'acervo')
 
   // Recent: last 5 by created_at
   const recentBooks = [...allBooks]
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
     .slice(0, 5)
 
-  let progress: Record<string, { current_page: number; total_pages: number }> = {}
-  if (userId && hasAccess) {
-    const { data: progressRows } = await service
-      .from('biblioteca_progress')
-      .select('book_id, current_page, total_pages')
-      .eq('user_id', userId)
-    for (const row of progressRows ?? []) {
-      progress[row.book_id] = { current_page: row.current_page, total_pages: row.total_pages }
-    }
+  const progress: Record<string, { current_page: number; total_pages: number }> = {}
+  if (conta && hasAccess) {
+    for (const row of conta.dados) progress[row.book_id] = { current_page: row.current_page, total_pages: row.total_pages }
   }
 
-  // Categorias dinâmicas do banco
-  const { data: catRows } = await service
-    .from('biblioteca_categorias')
-    .select('name')
-    .order('order_index', { ascending: true })
-    .order('name', { ascending: true })
-  const categories = (catRows ?? []).map((r: any) => r.name as string)
-
-  return { allBooks, recentBooks, hasAccess, userId, progress, categories }
+  return { allBooks, recentBooks, hasAccess, userId: conta?.user.id ?? null, progress, categories }
 }
 
 export default async function BibliotecaPage({

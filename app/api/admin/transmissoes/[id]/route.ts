@@ -1,3 +1,4 @@
+import { comLimpeza } from '@/lib/conteudo'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 
@@ -24,7 +25,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
 }
 
 // PUT — update transmissão
-export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
+export const PUT = comLimpeza(async function (req: NextRequest, { params }: { params: { id: string } }) {
   const user = await assertAdmin()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
@@ -62,10 +63,10 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
   return NextResponse.json(data)
-}
+})
 
 // DELETE — delete transmissão
-export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
+export const DELETE = comLimpeza(async function (_req: NextRequest, { params }: { params: { id: string } }) {
   const user = await assertAdmin()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
@@ -75,4 +76,4 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ success: true })
-}
+})

@@ -1,48 +1,32 @@
 import { redirect } from 'next/navigation'
-import { createClient, createServiceClient } from '@/lib/supabase/server'
+import { comConta } from '@/lib/sessao'
+import { createServiceClient } from '@/lib/supabase/server'
 import { canAccessAny, resolvePlans } from '@/lib/plans'
 import PdfReader from '@/components/biblioteca/PdfReader'
 
 export const revalidate = 0
 
 async function getData(id: string) {
-  const supabase = await createClient()
-  const service  = createServiceClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  const conta = await comConta(async (uid, supabase) => {
+    const [livro, progresso] = await Promise.all([
+      createServiceClient().from('monthly_books')
+        .select('id, title, author, file_key, plan_access, plan, month').eq('id', id).maybeSingle(),
+      supabase.from('livro_progress').select('current_page, total_pages').eq('user_id', uid).eq('book_id', id).maybeSingle(),
+    ])
+    return { book: livro.data, progress: progresso.data }
+  })
+  if (!conta) redirect('/login')
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('plan, plans, is_admin')
-    .eq('id', user.id)
-    .single()
-
-  const isAdmin     = (profile as any)?.is_admin ?? false
-  const activePlans = resolvePlans((profile as any)?.plans, (profile as any)?.plan)
-
-  const { data: book } = await service
-    .from('monthly_books')
-    .select('id, title, author, file_key, plan_access, plan, month')
-    .eq('id', id)
-    .single()
-
+  const { perfil: profile, dados: { book, progress } } = conta
   if (!book) redirect('/perfil')
 
   const isFree = Array.isArray(book.plan_access)
     ? book.plan_access.includes('profano')
     : book.plan === 'profano'
 
-  if (!isFree && !canAccessAny(activePlans, 'transmissoes_exclusivas') && !isAdmin) {
+  if (!isFree && !canAccessAny(resolvePlans(profile?.plans, profile?.plan), 'transmissoes_exclusivas') && !profile?.is_admin) {
     redirect('/membros?upgrade=true')
   }
-
-  // Busca progresso salvo
-  const { data: progress } = await supabase
-    .from('livro_progress')
-    .select('current_page, total_pages')
-    .eq('user_id', user.id)
-    .eq('book_id', id)
-    .single()
 
   return {
     book,

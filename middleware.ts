@@ -32,6 +32,10 @@ function isRateLimited(ip: string): boolean {
   return entry.count > RATE_MAX
 }
 
+/** Onde o servidor precisa saber quem é a pessoa. As outras páginas são iguais para todos e saem do cache. */
+const COM_CONTA = /^\/(perfil|biblioteca|control|login|membros|artigo|checkout|fale-conosco|redefinir-senha)(\/|$)/
+const COOKIE_SESSAO = /^sb-.+-auth-token(\.\d+)?$/
+
 export async function middleware(request: NextRequest) {
   if (
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||
@@ -60,6 +64,11 @@ export async function middleware(request: NextRequest) {
 
   let supabaseResponse = NextResponse.next({ request })
 
+  // Sem cookie de sessão não há o que conferir, e consultar o Supabase daqui custa uma ida aos EUA.
+  // As rotas /api conferem o login por conta própria.
+  const temSessao = request.cookies.getAll().some(c => COOKIE_SESSAO.test(c.name))
+  const precisaConta = temSessao && COM_CONTA.test(pathname)
+
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
@@ -77,7 +86,18 @@ export async function middleware(request: NextRequest) {
     }
   )
 
-  const { data: { user } } = await supabase.auth.getUser()
+  // No painel e no login o usuário é confirmado no Supabase. Nas demais basta ler a sessão do cookie
+  // (e renová-la, se venceu): cada página protegida confirma o login de novo antes de mostrar algo.
+  let logado = false
+  let user: { id: string } | null = null
+  if (precisaConta) {
+    if (pathname.startsWith('/control') || pathname === '/login') {
+      user = (await supabase.auth.getUser()).data.user
+      logado = Boolean(user)
+    } else {
+      logado = Boolean((await supabase.auth.getSession()).data.session)
+    }
+  }
 
   // ── Auth code on root URL ─────────────────────────────────────────────────
   if (pathname === '/' && request.nextUrl.searchParams.has('code')) {
@@ -102,7 +122,7 @@ export async function middleware(request: NextRequest) {
   // For unauthenticated users on plan-gated routes: send to login.
   const planRoute = PLAN_ROUTES.find(([prefix]) => pathname.startsWith(prefix))
   if (planRoute) {
-    if (!user) {
+    if (!logado) {
       const url = request.nextUrl.clone()
       url.pathname = '/login'
       url.searchParams.set('redirect', pathname)
@@ -114,7 +134,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // ── Protect auth-only routes ───────────────────────────────────────────────
-  if (!user && AUTH_ROUTES.some(r => pathname.startsWith(r))) {
+  if (!logado && AUTH_ROUTES.some(r => pathname.startsWith(r))) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     url.searchParams.set('redirect', pathname)
@@ -132,6 +152,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff2|txt|xml)$).*)',
   ],
 }

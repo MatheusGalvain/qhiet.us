@@ -1,3 +1,4 @@
+import { comLimpeza } from '@/lib/conteudo'
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient, createClient } from '@/lib/supabase/server'
 
@@ -19,7 +20,7 @@ export async function GET() {
 }
 
 // POST — create or update category
-export async function POST(request: NextRequest) {
+export const POST = comLimpeza(async function (request: NextRequest) {
   const admin = await checkAdmin()
   if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
@@ -45,6 +46,6 @@ export async function POST(request: NextRequest) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(data)
-}
+})
 
 // A exclusão fica em categories/[id]/route.ts, que confere se quem pede é admin

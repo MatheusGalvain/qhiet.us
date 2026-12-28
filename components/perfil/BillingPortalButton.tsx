@@ -2,62 +2,25 @@
 
 import { useState, useTransition } from 'react'
 import { openBillingPortal } from '@/app/perfil/actions'
+import s from './conta.module.css'
 
 export default function BillingPortalButton() {
-  const [isPending, startTransition] = useTransition()
-  const [error, setError] = useState<string | null>(null)
+  const [abrindo, iniciar] = useTransition()
+  const [erro, setErro] = useState('')
 
-  function handleClick() {
-    setError(null)
-    startTransition(async () => {
-      const result = await openBillingPortal()
-      if ('error' in result) {
-        setError(result.error)
-        return
-      }
-      window.location.href = result.url
+  function abrir() {
+    setErro('')
+    iniciar(async () => {
+      const r = await openBillingPortal()
+      if ('error' in r) return setErro(r.error)
+      window.location.href = r.url
     })
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-      <button
-        onClick={handleClick}
-        disabled={isPending}
-        style={{
-          background: 'transparent',
-          border: '1px solid var(--faint)',
-          color: isPending ? 'var(--faint)' : 'var(--muted)',
-          fontFamily: 'var(--font-mono)',
-          fontSize: 11,
-          letterSpacing: 3,
-          textTransform: 'uppercase',
-          padding: '10px 18px',
-          cursor: isPending ? 'not-allowed' : 'pointer',
-          whiteSpace: 'nowrap',
-          transition: 'color .15s, border-color .15s',
-        }}
-        onMouseEnter={e => {
-          if (!isPending) {
-            ;(e.currentTarget as HTMLButtonElement).style.color = 'var(--cream)'
-            ;(e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--muted)'
-          }
-        }}
-        onMouseLeave={e => {
-          ;(e.currentTarget as HTMLButtonElement).style.color = 'var(--muted)'
-          ;(e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--faint)'
-        }}
-      >
-        {isPending ? 'Aguarde...' : 'Gerenciar assinatura →'}
-      </button>
-      {error && (
-        <p style={{
-          fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--red)',
-          letterSpacing: 1, maxWidth: 320, textAlign: 'right', lineHeight: 1.6,
-        }}>
-          {error}
-        </p>
-      )}
-    </div>
+    <>
+      <button type="button" className={s.botao} onClick={abrir} disabled={abrindo}>{abrindo ? 'Abrindo…' : 'Gerenciar assinatura'}</button>
+      {erro && <p className={s.erro} role="alert" style={{ maxWidth: 240 }}>{erro}</p>}
+    </>
   )
 }

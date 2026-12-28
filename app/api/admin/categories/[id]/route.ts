@@ -1,3 +1,4 @@
+import { comLimpeza } from '@/lib/conteudo'
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient, createClient } from '@/lib/supabase/server'
 
@@ -10,7 +11,7 @@ async function checkAdmin() {
 }
 
 // DELETE — remove category with cascade cleanup on transmissões
-export async function DELETE(
+export const DELETE = comLimpeza(async function (
   _request: NextRequest,
   { params }: { params: { id: string } }
 ) {
@@ -51,11 +52,11 @@ export async function DELETE(
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 400 })
   }
-}
+})
 
 // PATCH — update category fields (label, slug, symbol, color, etc.) or toggle active
 // Also accepts { content: CategoryContent } to upsert category_content via service client
-export async function PATCH(
+export const PATCH = comLimpeza(async function (
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
@@ -160,4 +161,4 @@ export async function PATCH(
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(data)
-}
+})

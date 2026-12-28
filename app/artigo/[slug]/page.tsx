@@ -1,7 +1,11 @@
 import { notFound } from 'next/navigation'
 
 export const revalidate = 0
-import { createClient, createServiceClient } from '@/lib/supabase/server'
+import { cache } from 'react'
+import { getTransmissao, getTransmissoes } from '@/lib/conteudo'
+import { canAccess } from '@/lib/plans'
+import { getConta } from '@/lib/sessao'
+import { createServiceClient } from '@/lib/supabase/server'
 import { getCategoryLabelMap } from '@/lib/getCategoryLabelMap'
 import TransmissaoCard from '@/components/transmissoes/TransmissaoCard'
 import ReadingProgress from '@/components/artigo/ReadingProgress'
@@ -22,45 +26,27 @@ interface PageProps {
   params: { slug: string }
 }
 
-async function getData(slug: string) {
-  const supabase = await createClient()
-
-  const { data: { user } } = await supabase.auth.getUser()
-  let isAdmin = false
-  if (user) {
-    const { data: profile } = await supabase
-      .from('profiles').select('is_admin').eq('id', user.id).single()
-    isAdmin = profile?.is_admin ?? false
-  }
-
+// cache(): os metadados e a página usam a mesma resposta, em vez de buscar tudo duas vezes
+const getData = cache(async (slug: string) => {
   // O texto só sai do banco pelo servidor. Quem pode ver é decidido logo abaixo.
-  const service = createServiceClient()
-  const { data: transmissao } = await service
-    .from('transmissoes').select('*').eq('slug', slug).single()
+  const [transmissao, conta, publicadas] = await Promise.all([getTransmissao(slug), getConta(), getTransmissoes()])
   if (!transmissao) return null
+  const perfil = conta?.perfil
+  const isAdmin = perfil?.is_admin ?? false
 
   // Block direct URL access to drafts — only admins can preview unpublished articles
   if (transmissao.status !== 'published' && !isAdmin) return null
 
-  // isSubscriber: check plan-based access for exclusive transmissões
-  let isSubscriber = isAdmin // admins always have access
-  if (user && !isAdmin) {
-    const { data: subProfile } = await supabase
-      .from('profiles').select('plan').eq('id', user.id).single()
-    const { canAccess: ca } = await import('@/lib/plans')
-    isSubscriber = ca((subProfile as any)?.plan, 'transmissoes_exclusivas')
-  }
+  // isSubscriber: plano que inclui as exclusivas; admin sempre tem acesso
+  const isSubscriber = isAdmin || (!!conta && canAccess(perfil?.plan, 'transmissoes_exclusivas'))
 
   const hasAccess = transmissao.access === 'free' || isSubscriber
 
   // Quiz: mesma regra que o banco já aplicava, só para assinantes
   let quiz: any = null
-  if (user) {
-    const { data: conta } = await service.from('profiles').select('is_subscriber').eq('id', user.id).single()
-    if (conta?.is_subscriber || isAdmin) {
-      const { data } = await service.from('quizzes').select('*').eq('transmissao_id', transmissao.id).maybeSingle()
-      quiz = data
-    }
+  if (perfil?.is_subscriber || isAdmin) {
+    const { data } = await createServiceClient().from('quizzes').select('*').eq('transmissao_id', transmissao.id).maybeSingle()
+    quiz = data
   }
 
   // ─── SECURITY: Never send protected content to the browser for non-subscribers ───
@@ -74,20 +60,11 @@ async function getData(slug: string) {
     ? (quiz.questions as QuizQuestion[])
     : []
   // Recomendações: artigo free → só recomenda free; artigo pago → recomenda ambos
-  let recQuery = supabase
-    .from('transmissoes')
-    .select('id, slug, number, title, excerpt, categories, access, read_time_minutes, published_at, xp_reward, status')
-    .eq('status', 'published')
-    .neq('id', transmissao.id)
-
-  if (transmissao.access === 'free') {
-    recQuery = recQuery.eq('access', 'free')
-  }
-  // se locked, sem filtro de access → retorna free + locked
-
-  const { data: transmissoes } = await recQuery.limit(6)
-  return { transmissao: safeTransmissao, transmissoes: (transmissoes ?? []) as unknown as Transmissao[], isSubscriber, hasAccess, quiz, safeQuizQuestions }
-}
+  const transmissoes = publicadas
+    .filter(r => r.id !== transmissao.id && (transmissao.access !== 'free' || r.access === 'free'))
+    .slice(0, 6) as Transmissao[]
+  return { transmissao: safeTransmissao, transmissoes, isSubscriber, hasAccess, quiz, safeQuizQuestions }
+})
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const data = await getData(params.slug)

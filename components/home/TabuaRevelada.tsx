@@ -2,6 +2,8 @@
 
 import Link from 'next/link'
 import { useEffect, useRef } from 'react'
+import { useConta } from '@/components/layout/Conta'
+import Imagem from '@/components/ui/Imagem'
 import s from './home.module.css'
 
 const VERSOS = [
@@ -24,7 +26,8 @@ const limita = (v: number) => Math.min(1, Math.max(0, v))
 const faixa = (v: number, a: number, b: number) => limita((v - a) / (b - a))
 const suave = (t: number) => t * t * (3 - 2 * t)
 
-export default function TabuaRevelada({ slug, assinante }: { slug: string; assinante: boolean }) {
+export default function TabuaRevelada({ slug }: { slug: string }) {
+  const assinante = useConta()?.exclusivas ?? false
   const raiz = useRef<HTMLElement>(null)
 
   // Sem JavaScript ou com movimento reduzido, a seção continua sendo uma leitura normal.
@@ -81,8 +84,7 @@ export default function TabuaRevelada({ slug, assinante }: { slug: string; assin
     <section ref={raiz} className={s.tabua} aria-label="A Tábua de Esmeralda">
       <div className={s.tabuaPalco}>
         <div className={s.tabuaImagem}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/assets/home/tabua.jpg" alt="Gravura da Tábua de Esmeralda como uma montanha verde coberta de inscrições, com fogo no topo" />
+          <Imagem src="/assets/home/tabua.jpg" alt="Gravura da Tábua de Esmeralda como uma montanha verde coberta de inscrições, com fogo no topo" />
         </div>
         <div className={s.tabuaSombra} />
         <div className={s.versos}>

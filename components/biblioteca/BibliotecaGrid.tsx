@@ -1,5 +1,6 @@
 'use client'
 
+import Imagem from '@/components/ui/Imagem'
 import { useState } from 'react'
 import Link from 'next/link'
 
@@ -180,7 +181,8 @@ function BookCard({ book, prog, isHovered, catSym, eraColor, hasAccess }: {
         background: 'var(--surface)',
       }}>
         {book.cover_url ? (
-          <img
+          <Imagem
+            sizes="(max-width: 640px) 45vw, 220px"
             src={book.cover_url}
             alt={book.title}
             style={{

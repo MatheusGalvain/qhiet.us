@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { GravuraCategoria, IconeCategoria } from '@/components/home/simbolos'
 import { temIcone, textos, visualDe, type CamposVisuais } from './visual'
+import Imagem from '@/components/ui/Imagem'
 import s from './categorias.module.css'
 
 export function Icone({ slug, simbolo }: { slug: string; simbolo?: string | null }) {
@@ -28,8 +29,7 @@ export default function FaixaCategoria({ slug, label, simbolo, visual, temas = [
     <Link href={`/categorias/${slug}`} className={chamada ? `${s.faixa} ${s.proxima}` : s.faixa}>
       <div className={s.faixaImagem}>
         {v.imagem ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={v.imagem} alt="" loading="lazy" style={{ objectPosition: `50% ${v.foco}%` }} />
+          <Imagem src={v.imagem} alt="" sizes="(max-width: 767px) 100vw, 60vw" style={{ objectPosition: `50% ${v.foco}%` }} />
         ) : (
           <GravuraCategoria slug={slug} numero={1} className={s.gravura} />
         )}

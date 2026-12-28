@@ -2,257 +2,83 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import LinhaConta from './LinhaConta'
+import s from './conta.module.css'
 
-type Step = 'idle' | 'warn' | 'confirm' | 'deleting' | 'done'
+type Passo = 'fechado' | 'confirmar' | 'excluindo' | 'feito'
 
-interface Props {
-  email: string
-}
-
-export default function DeleteAccountButton({ email }: Props) {
+export default function DeleteAccountButton({ email }: { email: string }) {
   const router = useRouter()
-  const [step, setStep] = useState<Step>('idle')
-  const [inputEmail, setInputEmail] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [passo, setPasso] = useState<Passo>('fechado')
+  const [digitado, setDigitado] = useState('')
+  const [erro, setErro] = useState('')
 
-  async function handleDelete() {
-    if (inputEmail.trim().toLowerCase() !== email.trim().toLowerCase()) {
-      setError('O e-mail digitado não confere com sua conta.')
+  async function excluir(e: React.FormEvent) {
+    e.preventDefault()
+    if (digitado.trim().toLowerCase() !== email.trim().toLowerCase()) {
+      setErro('O e-mail digitado não é o desta conta.')
       return
     }
-
-    setError(null)
-    setStep('deleting')
-
+    setErro('')
+    setPasso('excluindo')
     try {
       const res = await fetch('/api/account/delete', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ confirmEmail: inputEmail.trim() }),
+        body: JSON.stringify({ confirmEmail: digitado.trim() }),
       })
-
-      const data = await res.json()
-
+      const json = await res.json().catch(() => ({}))
       if (!res.ok) {
-        setError(data.error ?? 'Erro ao excluir conta.')
-        setStep('confirm')
+        setErro(json.error ?? 'Não foi possível excluir a conta.')
+        setPasso('confirmar')
         return
       }
-
-      setStep('done')
-      // Give user a moment to read the message before redirecting
+      setPasso('feito')
       setTimeout(() => router.push('/'), 2500)
     } catch {
-      setError('Erro de conexão. Tente novamente.')
-      setStep('confirm')
+      setErro('Sem conexão. Tente de novo.')
+      setPasso('confirmar')
     }
   }
 
-  function reset() {
-    setStep('idle')
-    setInputEmail('')
-    setError(null)
+  function fechar() {
+    setPasso('fechado')
+    setDigitado('')
+    setErro('')
   }
 
-  // ── Idle: just the trigger button ──
-  if (step === 'idle') {
-    return (
-      <button
-        onClick={() => setStep('warn')}
-        style={{
-          background: 'transparent',
-          border: '1px solid var(--cream)',
-          color: 'var(--cream)',
-          fontFamily: 'var(--font-mono)',
-          fontSize: 11,
-          letterSpacing: 3,
-          textTransform: 'uppercase',
-          padding: '10px 18px',
-          cursor: 'pointer',
-          transition: 'color .15s, border-color .15s',
-        }}
-        onMouseEnter={e => {
-          ;(e.currentTarget as HTMLButtonElement).style.color = '#8b1a10'
-          ;(e.currentTarget as HTMLButtonElement).style.borderColor = '#8b1a10'
-        }}
-        onMouseLeave={e => {
-          ;(e.currentTarget as HTMLButtonElement).style.color = 'var(--cream)'
-          ;(e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--cream)'
-        }}
-      >
-        Excluir conta →
-      </button>
-    )
-  }
-
-  // ── Warning ──
-  if (step === 'warn') {
-    return (
-      <div style={{
-        border: '1px solid var(--faint)',
-        borderLeft: '2px solid #8b1a10',
-        padding: '20px 24px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 16,
-      }}>
-        <p style={{
-          fontFamily: 'var(--font-mono)', fontSize: 11,
-          letterSpacing: 3, color: '#8b1a10', textTransform: 'uppercase',
-        }}>
-          ⚠ Atenção — ação irreversível
-        </p>
-        <p style={{
-          fontFamily: 'var(--font-body)', fontSize: 15,
-          color: 'var(--muted)', lineHeight: 1.8,
-        }}>
-          Ao excluir sua conta você perderá permanentemente todo seu XP, histórico de leitura,
-          rank e acesso ao portal. Esta ação <span style={{ color: 'var(--cream)' }}>não pode ser desfeita</span>.
-          {' '}Se você tem uma assinatura ativa, ela será cancelada automaticamente.
-        </p>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button
-            onClick={() => setStep('confirm')}
-            style={{
-              background: 'transparent',
-              border: '1px solid #8b1a10',
-              color: '#8b1a10',
-              fontFamily: 'var(--font-mono)', fontSize: 11,
-              letterSpacing: 3, textTransform: 'uppercase',
-              padding: '10px 18px', cursor: 'pointer',
-              transition: 'color .15s, border-color .15s',
-            }}
-          >
-            Continuar com a exclusão
-          </button>
-          <button
-            onClick={reset}
-            style={{
-              background: 'transparent',
-              border: '1px solid var(--faint)',
-              color: 'var(--muted)',
-              fontFamily: 'var(--font-mono)', fontSize: 11,
-              letterSpacing: 3, textTransform: 'uppercase',
-              padding: '10px 18px', cursor: 'pointer',
-            }}
-          >
-            Cancelar
-          </button>
-        </div>
-      </div>
-    )
-  }
-
-  // ── Email confirmation ──
-  if (step === 'confirm') {
-    return (
-      <div style={{
-        border: '1px solid #8b1a10',
-        padding: '20px 24px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 16,
-      }}>
-        <p style={{
-          fontFamily: 'var(--font-mono)', fontSize: 11,
-          letterSpacing: 3, color: '#8b1a10', textTransform: 'uppercase',
-        }}>
-          Confirme sua identidade
-        </p>
-        <p style={{
-          fontFamily: 'var(--font-mono)', fontSize: 11,
-          letterSpacing: 1, color: 'var(--muted)', lineHeight: 1.8,
-        }}>
-          Digite seu e-mail <span style={{ color: 'var(--cream)' }}>{email}</span>{' '}
-          para confirmar a exclusão da conta.
-        </p>
-        <input
-          type="email"
-          value={inputEmail}
-          onChange={e => { setInputEmail(e.target.value); setError(null) }}
-          placeholder="seu@email.com"
-          autoComplete="off"
-          style={{
-            background: 'transparent',
-            border: '1px solid var(--faint)',
-            color: 'var(--cream)',
-            fontFamily: 'var(--font-mono)',
-            fontSize: 13,
-            letterSpacing: 1,
-            padding: '12px 16px',
-            outline: 'none',
-            width: '100%',
-          }}
-          onFocus={e => (e.currentTarget.style.borderColor = 'var(--muted)')}
-          onBlur={e => (e.currentTarget.style.borderColor = 'var(--faint)')}
-          onKeyDown={e => { if (e.key === 'Enter') handleDelete() }}
-        />
-        {error && (
-          <p style={{
-            fontFamily: 'var(--font-mono)', fontSize: 11,
-            color: 'var(--red)', letterSpacing: 1,
-          }}>
-            {error}
-          </p>
-        )}
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button
-            onClick={handleDelete}
-            disabled={!inputEmail.trim()}
-            style={{
-              background: 'transparent',
-              border: `1px solid ${inputEmail.trim() ? '#8b1a10' : 'var(--faint)'}`,
-              color: inputEmail.trim() ? '#8b1a10' : 'var(--faint)',
-              fontFamily: 'var(--font-mono)', fontSize: 11,
-              letterSpacing: 3, textTransform: 'uppercase',
-              padding: '10px 18px',
-              cursor: inputEmail.trim() ? 'pointer' : 'not-allowed',
-              transition: 'color .15s, border-color .15s',
-            }}
-          >
-            Excluir minha conta
-          </button>
-          <button
-            onClick={reset}
-            style={{
-              background: 'transparent',
-              border: '1px solid var(--faint)',
-              color: 'var(--muted)',
-              fontFamily: 'var(--font-mono)', fontSize: 11,
-              letterSpacing: 3, textTransform: 'uppercase',
-              padding: '10px 18px', cursor: 'pointer',
-            }}
-          >
-            Cancelar
-          </button>
-        </div>
-      </div>
-    )
-  }
-
-  // ── Deleting ──
-  if (step === 'deleting') {
-    return (
-      <div style={{
-        border: '1px solid var(--faint)',
-        padding: '20px 24px',
-        fontFamily: 'var(--font-mono)', fontSize: 11,
-        letterSpacing: 3, color: 'var(--muted)', textTransform: 'uppercase',
-      }}>
-        Excluindo conta...
-      </div>
-    )
-  }
-
-  // ── Done ──
   return (
-    <div style={{
-      border: '1px solid var(--faint)',
-      padding: '20px 24px',
-      fontFamily: 'var(--font-mono)', fontSize: 11,
-      letterSpacing: 3, color: 'var(--gold)', textTransform: 'uppercase',
-    }}>
-      ✦ Conta excluída. Redirecionando...
-    </div>
+    <LinhaConta
+      titulo="Excluir conta"
+      perigo
+      nota={passo === 'feito' ? <span role="status">Conta excluída. Levando você para a página inicial.</span> : 'Apaga seu XP, seu histórico e seu acesso.'}
+      acao={passo === 'fechado' && <button type="button" className={`${s.botao} ${s.vermelho}`} onClick={() => setPasso('confirmar')}>Excluir conta</button>}
+      aberto={(passo === 'confirmar' || passo === 'excluindo') && (
+        <>
+          <p className={s.nota}>
+            Você perde para sempre o XP, o histórico de leitura, o rank e o acesso ao portal. Se tiver uma assinatura ativa, ela é cancelada.
+            Para confirmar, digite <strong style={{ color: 'var(--cream)', fontWeight: 400 }}>{email}</strong>.
+          </p>
+          <form className={s.form} onSubmit={excluir}>
+            <input
+              className={s.campo}
+              type="email"
+              value={digitado}
+              onChange={e => { setDigitado(e.target.value); setErro('') }}
+              onKeyDown={e => { if (e.key === 'Escape' && passo === 'confirmar') fechar() }}
+              aria-label="Digite seu e-mail para confirmar"
+              autoComplete="off"
+              readOnly={passo === 'excluindo'}
+              autoFocus
+            />
+            <button type="submit" className={`${s.botao} ${s.vermelho}`} disabled={!digitado.trim() || passo === 'excluindo'}>
+              {passo === 'excluindo' ? 'Excluindo…' : 'Excluir para sempre'}
+            </button>
+            <button type="button" className={`${s.botao} ${s.simples}`} disabled={passo === 'excluindo'} onClick={fechar}>Cancelar</button>
+          </form>
+          {erro && <p className={s.erro} role="alert">{erro}</p>}
+        </>
+      )}
+    />
   )
 }

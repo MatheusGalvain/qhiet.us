@@ -222,8 +222,6 @@ export default function TrailMap({ trail, transmissoes, completedSet, isTrailCom
     : H
 
   const viewBox    = `${vbMinX} ${vbMinY} ${vbMaxX - vbMinX} ${vbMaxY - vbMinY}`
-  // aspect ratio do container acompanha o viewBox para não haver letterbox
-  const mapAspect  = `${vbMaxX - vbMinX} / ${vbMaxY - vbMinY}`
 
   // ── Non-passive wheel zoom (attached imperatively) ─────────
   useEffect(() => {
@@ -537,9 +535,9 @@ export default function TrailMap({ trail, transmissoes, completedSet, isTrailCom
         ))}
       </div>
 
-      <div style={{ display: 'flex', gap: 40, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap' }}>
         {/* ── Map ─────────────────────────────────────────── */}
-        <div style={{ flex: '1 1 300px', minWidth: 0 }}>
+        <div style={{ flex: '1 1 640px', minWidth: 0 }}>
 
           {/*
            * Container estático — o quadrado nunca muda de tamanho.
@@ -553,8 +551,11 @@ export default function TrailMap({ trail, transmissoes, completedSet, isTrailCom
               background: 'var(--surface)',
               overflow: 'hidden',
               position: 'relative',
-              /* aspectRatio acompanha o viewBox dinâmico — nunca corta conteúdo */
-              aspectRatio: mapAspect,
+              /* aspecto FIXO do canvas base — a caixa fica idêntica em Espiral e Constelação;
+                 o SVG (preserveAspectRatio meet) se ajusta dentro sem cortar conteúdo */
+              aspectRatio: `${W} / ${H}`,
+              maxHeight: 'min(780px, 78vh)',
+              minHeight: 460,
               cursor: isDragging ? 'grabbing' : 'grab',
               touchAction: 'none',  /* impede scroll nativo durante o pan/pinch */
               userSelect: 'none',
@@ -637,7 +638,7 @@ export default function TrailMap({ trail, transmissoes, completedSet, isTrailCom
         </div>
 
         {/* ── Reader / Section panel ────────────────────── */}
-        <div style={{ flex: 1, minWidth: 280 }}>
+        <div style={{ flex: '1 1 460px', minWidth: 320, maxWidth: 560 }}>
           {activeTx && activeSection ? (
             <TrailReader
               tx={activeTx}

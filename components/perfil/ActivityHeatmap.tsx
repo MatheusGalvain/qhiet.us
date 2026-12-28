@@ -83,15 +83,15 @@ export default function ActivityHeatmap({ activityMap, totalActiveDays }: Props)
 
   function cellColor(count: number): string {
     if (count === 0) return 'var(--faint)'
-    if (count === 1) return 'rgba(176,42,30,0.5)'
-    if (count === 2) return 'rgba(176,42,30,0.75)'
-    return 'var(--red)'
+    if (count === 1) return 'rgba(201,166,122,0.42)'
+    if (count === 2) return 'rgba(201,166,122,0.72)'
+    return 'var(--gold-cl)'
   }
 
   function cellGlow(count: number): string {
     if (count === 0) return 'none'
     const intensity = Math.min(count / 3, 1)
-    return `0 0 ${4 + intensity * 6}px rgba(176,42,30,${0.3 + intensity * 0.5})`
+    return `0 0 ${4 + intensity * 6}px rgba(201,166,122,${0.25 + intensity * 0.45})`
   }
 
   return (
@@ -237,9 +237,9 @@ export default function ActivityHeatmap({ activityMap, totalActiveDays }: Props)
             <p style={{
               fontFamily: 'var(--font-display)',
               fontSize: 'clamp(22px,3vw,32px)',
-              color: currentStreak > 0 && i === 2 ? 'var(--red)' : 'var(--cream)',
+              color: currentStreak > 0 && i === 2 ? 'var(--gold-cl)' : 'var(--cream)',
               letterSpacing: 2,
-              textShadow: currentStreak > 0 && i === 2 ? '0 0 20px rgba(176,42,30,0.5)' : 'none',
+              textShadow: currentStreak > 0 && i === 2 ? '0 0 20px rgba(201,166,122,0.4)' : 'none',
             }}>
               {value}
             </p>

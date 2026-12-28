@@ -48,8 +48,15 @@ const ContentSecurityPolicy = [
 
 const nextConfig = {
   poweredByHeader: false,
-  // O site não usa next/image. Desligar fecha o /_next/image, alvo de falhas conhecidas do Next 14
-  images: { unoptimized: true },
+  // Só reduz imagens do próprio site: as externas chegam por /api/img, com assinatura (lib/imagem.ts).
+  // Sem remotePatterns, ninguém usa o otimizador para baixar endereços de fora.
+  images: {
+    formats: ['image/webp'],
+    deviceSizes: [640, 960, 1280], // as mesmas de components/ui/Imagem.tsx
+    imageSizes: [384],
+    minimumCacheTTL: 60 * 60 * 24 * 31,
+    remotePatterns: [],
+  },
   async headers() {
     return [
       {
@@ -64,6 +71,10 @@ const nextConfig = {
           { key: 'Content-Security-Policy',    value: ContentSecurityPolicy },
         ],
       },
+      // Antes o navegador perguntava ao servidor por cada imagem e fonte a cada visita
+      { source: '/fonts/(.*)',       headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+      { source: '/assets/leve/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=31536000' }] },
+      { source: '/assets/(.*\\.(?:jpg|jpeg|png|svg))', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
     ]
   },
 }

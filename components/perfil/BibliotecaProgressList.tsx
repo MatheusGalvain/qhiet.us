@@ -1,5 +1,6 @@
 'use client'
 
+import Imagem from '@/components/ui/Imagem'
 import { useState } from 'react'
 import Link from 'next/link'
 
@@ -75,7 +76,7 @@ export default function BibliotecaProgressList({
             {/* Cover */}
             <div style={{ width: 52, height: 72, flexShrink: 0, overflow: 'hidden', background: 'var(--surface)', border: '1px solid var(--faint)' }}>
               {book.cover_url
-                ? <img src={book.cover_url} alt={book.title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                ? <Imagem sizes="52px" src={book.cover_url} alt={book.title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                 : <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-mono)', fontSize: 16, color: 'var(--faint)' }}>◉</div>
               }
             </div>

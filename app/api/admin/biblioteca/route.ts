@@ -1,3 +1,4 @@
+import { comLimpeza } from '@/lib/conteudo'
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient, createClient } from '@/lib/supabase/server'
 import { deleteFromR2 } from '@/lib/r2'
@@ -19,7 +20,7 @@ async function checkAdmin() {
  *   cover     (File)   — optional image
  *   cover_url_input (string) — optional cover URL
  */
-export async function POST(request: NextRequest) {
+export const POST = comLimpeza(async function (request: NextRequest) {
   const admin = await checkAdmin()
   if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
@@ -90,14 +91,14 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json(data, { status: 201 })
-}
+})
 
 /**
  * PATCH — update an existing biblioteca entry
  * Accepts multipart/form-data: same fields as POST, plus `id`
  * file_key and cover are optional (only replace if provided)
  */
-export async function PATCH(request: NextRequest) {
+export const PATCH = comLimpeza(async function (request: NextRequest) {
   const admin = await checkAdmin()
   if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
@@ -182,12 +183,12 @@ export async function PATCH(request: NextRequest) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(data)
-}
+})
 
 /**
  * DELETE — remove a biblioteca entry (and its R2 PDF)
  */
-export async function DELETE(request: NextRequest) {
+export const DELETE = comLimpeza(async function (request: NextRequest) {
   const admin = await checkAdmin()
   if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
@@ -209,4 +210,4 @@ export async function DELETE(request: NextRequest) {
   const { error } = await service.from('biblioteca').delete().eq('id', id)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ ok: true })
-}
+})
