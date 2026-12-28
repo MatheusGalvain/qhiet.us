@@ -56,6 +56,10 @@ button.botao:active, a.botao:active { transform: scale(.98); }
 .gratis strong { color: var(--cream); font-weight: 600; }
 .gratis .botao { width: auto; }
 
+/* Logado e a conta ainda chegando: não mostra botões de compra que podem não valer para a pessoa */
+:global(html[data-conta]) .acoes[data-espera] { visibility: hidden; }
+:global(html[data-conta]) .gratis[data-espera], :global(html[data-conta]) .final[data-espera] { display: none; }
+
 /* ── O que você destrava ── */
 .acervo { position: relative; isolation: isolate; display: flex; align-items: center; min-height: clamp(320px, 27vw, 500px); margin-top: 32px; overflow: hidden; }
 .acervo > div { max-width: 390px; }

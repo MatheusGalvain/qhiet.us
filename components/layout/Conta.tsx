@@ -24,7 +24,7 @@ export const contaMudou = () => window.dispatchEvent(new Event('conta-mudou'))
 
 const GUARDADA = 'qh-conta'
 const VALIDADE = 2 * 60_000
-const temSessao = () => /(?:^|;\s*)sb-[^=;]+-auth-token(?:\.\d+)?=/.test(document.cookie)
+export const temSessao = () => /(?:^|;\s*)sb-[^=;]+-auth-token(?:\.\d+)?=/.test(document.cookie)
 
 function ler(): ContaMenu | null {
   try { return JSON.parse(sessionStorage.getItem(GUARDADA) ?? 'null') } catch { return null }

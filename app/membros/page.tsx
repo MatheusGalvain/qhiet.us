@@ -1,17 +1,16 @@
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import HermesBot from '@/components/layout/HermesBot'
-import { getTransmissoes, getTrilhas } from '@/lib/conteudo'
-import { comConta } from '@/lib/sessao'
-import { PLAN_META, resolvePlans } from '@/lib/plans'
-import { getActivePixPasses, PIX_PASS_DAYS } from '@/lib/pix'
-import { hasLiveSubscription } from '@/lib/stripe/client'
+import { Acoes, Aviso, ConviteFinal, Gratis, SituacaoProvider, type PlanoPago } from '@/components/membros/Situacao'
+import { getTransmissoes, getTrilhas, noBuildAceita } from '@/lib/conteudo'
+import { PIX_PASS_DAYS } from '@/lib/pix'
 import Imagem from '@/components/ui/Imagem'
 import { leve } from '@/lib/imagem'
-import type { Plan } from '@/types'
 import s from '@/components/membros/membros.module.css'
 
-export const revalidate = 0
+// Igual para todo mundo, pronta em cache. O que depende da conta está em components/membros/Situacao.tsx
+export const revalidate = 300
 
 export const metadata: Metadata = {
   title: 'Membros',
@@ -21,42 +20,11 @@ export const metadata: Metadata = {
 // Troia em chamas, atribuído a Daniel van Heil (domínio público, Wikimedia Commons)
 const CIDADE_EM_CHAMAS = leve('https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Daniel_van_Heil_%28Attr.%29_-_Troy_burning.jpg/1920px-Daniel_van_Heil_%28Attr.%29_-_Troy_burning.jpg')
 
-type PlanoPago = 'iniciado' | 'adepto' | 'acervo'
-
-/** Situação de quem está vendo a página; decide quais botões aparecem. */
-interface Conta {
-  logado: boolean
-  ativos: string[]     // ex.: ['acervo', 'iniciado'] ou ['adepto']
-  pix: string[]        // planos ativos que vieram de Pix e podem ser renovados
-  noCartao: boolean    // tem assinatura viva no Stripe
-}
-
-async function getContaDaPagina(): Promise<Conta> {
-  const conta = await comConta(async uid => {
-    const pix = await getActivePixPasses(uid).then(ps => ps.map(p => p.plan as string)).catch(() => [] as string[])
-    return { pix }
-  })
-  if (!conta) return { logado: false, ativos: [], pix: [], noCartao: false }
-
-  const ativos = resolvePlans(conta.perfil?.plans, conta.perfil?.plan).filter(p => p !== 'profano')
-  const assinatura = conta.perfil?.stripe_subscription_id
-  const noCartao = ativos.length > 0 && assinatura
-    ? await Promise.resolve(hasLiveSubscription(assinatura)).catch(() => true)
-    : false
-  return { logado: true, ativos, pix: conta.dados.pix, noCartao: Boolean(noCartao) }
-}
-
 async function getVitrine() {
-  try {
-    const [transmissoes, trilhas] = await Promise.all([getTransmissoes(), getTrilhas()])
-    const exclusivas = transmissoes.filter(t => t.access === 'locked')
-    return {
-      exclusivas: exclusivas.slice(0, 5),
-      trilhas: trilhas.slice(0, 5).map(t => ({ ...t, trail_transmissoes: [{ count: t.trail_transmissoes?.length ?? 0 }] })),
-    }
-  } catch (erro) {
-    console.error('[membros] falha ao carregar a vitrine', erro)
-    return { exclusivas: [] as any[], trilhas: [] as any[] }
+  const [transmissoes, trilhas] = await Promise.all([getTransmissoes(), getTrilhas()])
+  return {
+    exclusivas: transmissoes.filter(t => t.access === 'locked').slice(0, 5),
+    trilhas: trilhas.slice(0, 5).map(t => ({ ...t, trail_transmissoes: [{ count: t.trail_transmissoes?.length ?? 0 }] })),
   }
 }
 
@@ -82,19 +50,13 @@ const DUVIDAS: Array<{ p: string; r: React.ReactNode }> = [
   { p: 'Perco meu progresso se eu sair?', r: <>Não. A conta volta para o plano gratuito, com seu histórico de leitura, XP e badges mantidos.</> },
 ]
 
-export default async function MembrosPage({ searchParams }: { searchParams: { error?: string } }) {
-  const [conta, vitrine] = await Promise.all([getContaDaPagina(), getVitrine()])
-  const ehAdepto = conta.ativos.includes('adepto')
-  const aviso =
-    searchParams?.error === 'stripe'           ? 'Não conseguimos abrir o pagamento agora. Tente de novo em instantes.'
-    : searchParams?.error === 'config'           ? 'Configuração incompleta: verifique as variáveis STRIPE_PRICE_ID_* no ambiente.'
-    : searchParams?.error === 'pix_cartao'       ? 'Você já tem uma assinatura ativa no cartão. Para mudar de plano, use o upgrade em Perfil → Configurações.'
-    : searchParams?.error === 'pix_indisponivel' ? 'O Pix está indisponível no momento. Tente novamente mais tarde ou assine com cartão.'
-    : null
+export default async function MembrosPage() {
+  const vitrine = await noBuildAceita(getVitrine(), { exclusivas: [], trilhas: [] })
 
   return (
+    <SituacaoProvider dias={PIX_PASS_DAYS}>
     <div className={s.pagina}>
-      {aviso && <div className={s.aviso} role="alert">{aviso}</div>}
+      <Suspense><Aviso /></Suspense>
 
       {/* ═══ ABERTURA ═══ */}
       <header className={s.topo}>
@@ -120,7 +82,7 @@ export default async function MembrosPage({ searchParams }: { searchParams: { er
             <li><strong>4 livros por mês</strong><span>No plano gratuito é só 1.</span></li>
             <li><strong>Quiz de Hermes</strong><span>Teste o que você leu e ganhe 50% a mais de XP.</span></li>
           </ul>
-          <Acoes plano="iniciado" conta={conta} />
+          <Acoes plano="iniciado" />
         </article>
         <article className={`${s.plano} ${s.adepto}`}>
           <Simbolo plano="adepto" />
@@ -133,7 +95,7 @@ export default async function MembrosPage({ searchParams }: { searchParams: { er
             <li><Simbolo plano="acervo" /><strong>Tudo do Acervo</strong><span>Todos os livros em PDF, com a sua página sempre salva.</span></li>
           </ul>
           <p className={s.economia}><strong>Economize R$&nbsp;12,08 por mês</strong>Separados, os dois planos custam R$&nbsp;39,98.</p>
-          <Acoes plano="adepto" conta={conta} />
+          <Acoes plano="adepto" />
         </article>
         <article className={s.plano}>
           <Simbolo plano="acervo" />
@@ -145,7 +107,7 @@ export default async function MembrosPage({ searchParams }: { searchParams: { er
             <li><strong>Leitura no navegador</strong><span>Abra e leia na hora, sem baixar nada.</span></li>
             <li><strong>Sua página fica salva</strong><span>Pare no computador e continue no celular.</span></li>
           </ul>
-          <Acoes plano="acervo" conta={conta} />
+          <Acoes plano="acervo" />
         </article>
       </section>
 
@@ -154,14 +116,7 @@ export default async function MembrosPage({ searchParams }: { searchParams: { er
         <p className={s.mono}>Cartão: mensal, cancele quando quiser. Pix: {PIX_PASS_DAYS} dias de acesso, sem renovação automática.</p>
       </div>
 
-      {conta.ativos.length === 0 && (
-        <div className={s.gratis}>
-          <p><strong>Quer só conhecer?</strong> O plano Profano é gratuito: transmissões de leitura livre, XP, ranking, badges e 1 livro por mês.</p>
-          <Link href={conta.logado ? '/perfil' : '/login?tab=register'} className={s.botao}>
-            {conta.logado ? 'Ir para o meu perfil' : 'Criar conta grátis'}
-          </Link>
-        </div>
-      )}
+      <Gratis />
 
       {/* ═══ O QUE VOCÊ DESTRAVA ═══ */}
       <section className={s.secao}>
@@ -259,18 +214,11 @@ export default async function MembrosPage({ searchParams }: { searchParams: { er
       </section>
 
       {/* ═══ CONVITE FINAL ═══ */}
-      {!ehAdepto && (
-        <section className={s.final}>
-          <h2>Atravesse<br />por inteiro</h2>
-          <div>
-            <p>Transmissões, trilhas, grimório e o acervo completo por R$ 27,90/mês. Você tem 7 dias para mudar de ideia.</p>
-            <Acoes plano="adepto" conta={conta} />
-          </div>
-        </section>
-      )}
+      <ConviteFinal />
 
       <HermesBot message="Dúvidas sobre os planos? O Adepto oferece acesso total: transmissões exclusivas, trilhas e a biblioteca completa de PDFs." />
     </div>
+    </SituacaoProvider>
   )
 }
 
@@ -281,52 +229,4 @@ const SIMBOLOS: Record<PlanoPago, string> = {
 }
 function Simbolo({ plano }: { plano: PlanoPago }) {
   return <svg className={s.simbolo} viewBox="0 0 40 40" aria-hidden="true"><path d={SIMBOLOS[plano]} /></svg>
-}
-
-// ─── Botões de cada plano ────────────────────────────────────────────────────
-function Acoes({ plano, conta }: { plano: PlanoPago; conta: Conta }) {
-  const { ativos, pix, noCartao } = conta
-  const nome = PLAN_META[plano as Plan].label.charAt(0) + PLAN_META[plano as Plan].label.slice(1).toLowerCase()
-  const destaque = plano === 'adepto' ? s.cheio : ''
-
-  if (ativos.includes(plano)) {
-    return (
-      <div className={s.acoes}>
-        <div className={`${s.botao} ${s.parado}`}>Seu plano atual</div>
-        {pix.includes(plano) && <Checkout plano={plano} pix className={s.pix}>Renovar com Pix, +{PIX_PASS_DAYS} dias</Checkout>}
-      </div>
-    )
-  }
-  if (ativos.includes('adepto')) {
-    return <div className={s.acoes}><div className={`${s.botao} ${s.parado}`}>Incluído no seu Adepto</div></div>
-  }
-  // Quem já paga no cartão troca de plano pelo Perfil, que cobra só a diferença.
-  // Passar pelo checkout aqui criaria uma segunda assinatura.
-  if (noCartao) {
-    return (
-      <div className={s.acoes}>
-        <Link href="/perfil#config" className={`${s.botao} ${destaque}`}>
-          {plano === 'adepto' ? 'Fazer upgrade e pagar só a diferença' : 'Sai mais barato no Adepto'}
-        </Link>
-      </div>
-    )
-  }
-  return (
-    <div className={s.acoes}>
-      <Checkout plano={plano} className={destaque}>Assinar o {nome}</Checkout>
-      <Checkout plano={plano} pix className={s.pix}>Pagar com Pix, {PIX_PASS_DAYS} dias</Checkout>
-    </div>
-  )
-}
-
-function Checkout({ plano, pix = false, className = '', children }: {
-  plano: PlanoPago; pix?: boolean; className?: string; children: React.ReactNode
-}) {
-  return (
-    <form action="/api/checkout" method="POST">
-      <input type="hidden" name="plan" value={plano} />
-      {pix && <input type="hidden" name="method" value="pix" />}
-      <button type="submit" className={`${s.botao} ${className}`}>{children}</button>
-    </form>
-  )
 }

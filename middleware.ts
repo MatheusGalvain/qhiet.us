@@ -33,7 +33,7 @@ function isRateLimited(ip: string): boolean {
 }
 
 /** Onde o servidor precisa saber quem é a pessoa. As outras páginas são iguais para todos e saem do cache. */
-const COM_CONTA = /^\/(perfil|biblioteca|control|login|membros|artigo|checkout|fale-conosco|redefinir-senha)(\/|$)/
+const COM_CONTA = /^\/(perfil|biblioteca|control|login|artigo|checkout|fale-conosco|redefinir-senha)(\/|$)/
 const COOKIE_SESSAO = /^sb-.+-auth-token(\.\d+)?$/
 
 export async function middleware(request: NextRequest) {
