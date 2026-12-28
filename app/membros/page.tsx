@@ -48,12 +48,11 @@ async function getVitrine() {
     const exclusivas = transmissoes.filter(t => t.access === 'locked')
     return {
       exclusivas: exclusivas.slice(0, 5),
-      totalExclusivas: exclusivas.length,
       trilhas: trilhas.slice(0, 5).map(t => ({ ...t, trail_transmissoes: [{ count: t.trail_transmissoes?.length ?? 0 }] })),
     }
   } catch (erro) {
     console.error('[membros] falha ao carregar a vitrine', erro)
-    return { exclusivas: [] as any[], totalExclusivas: 0, trilhas: [] as any[] }
+    return { exclusivas: [] as any[], trilhas: [] as any[] }
   }
 }
 
@@ -61,10 +60,10 @@ const COMPARACAO: Array<[string, boolean | string, boolean | string, boolean | s
   // recurso, profano, iniciado, adepto, acervo
   ['Transmissões de leitura livre', true, true, true, true],
   ['Transmissões exclusivas', false, true, true, false],
-  ['Quiz de Hermes e XP bônus', false, true, true, false],
+  ['Quiz de Hermes, com XP extra', false, true, true, false],
   ['Trilhas exclusivas', false, true, true, false],
-  ['Ranking global e badges', false, true, true, false],
-  ['Livros mensais', '1', '4', '4', false],
+  ['XP, ranking e badges', true, true, true, true],
+  ['Livros mensais', '1', '4', '4', '1'],
   ['Grimório digital', false, true, true, true],
   ['Acervo de livros em PDF', false, false, true, true],
   ['Leitor com progresso salvo', false, false, true, true],
@@ -112,12 +111,10 @@ export default async function MembrosPage({ searchParams }: { searchParams: { er
           <p className={s.lema}>Para estudar pelo portal.</p>
           <div className={s.preco}><span>R$</span>19,99<small>/mês</small></div>
           <ul className={s.itens}>
-            <li>Transmissões exclusivas</li>
-            <li>Trilhas de iniciação</li>
-            <li>Quiz de Hermes e XP bônus</li>
-            <li>4 livros mensais</li>
-            <li>Grimório digital</li>
-            <li>Ranking global e badges</li>
+            <li><strong>Transmissões exclusivas</strong><span>Textos que só assinante lê, do hermetismo à cabala.</span></li>
+            <li><strong>Trilhas de iniciação</strong><span>Estudo em ordem, com Grimório para guardar suas anotações.</span></li>
+            <li><strong>4 livros por mês</strong><span>No plano gratuito é só 1.</span></li>
+            <li><strong>Quiz de Hermes</strong><span>Teste o que você leu e ganhe 50% a mais de XP.</span></li>
           </ul>
           <Acoes plano="iniciado" conta={conta} />
         </article>
@@ -125,15 +122,13 @@ export default async function MembrosPage({ searchParams }: { searchParams: { er
           <Simbolo plano="adepto" />
           <span className={s.selo}>Recomendado</span>
           <h2>Adepto</h2>
-          <p className={s.lema}>O Iniciado e o Acervo juntos, por R$ 7,91 a mais que um só.</p>
+          <p className={s.lema}>O portal inteiro e a biblioteca inteira.</p>
           <div className={s.preco}><span>R$</span>27,90<small>/mês</small></div>
-          <ul className={s.itens}>
-            <li>Tudo do Iniciado</li>
-            <li>Acervo completo de livros em PDF</li>
-            <li>Leitor no navegador, com progresso salvo</li>
-            <li>Grimório digital</li>
-            <li>Suporte prioritário</li>
+          <ul className={s.soma}>
+            <li><Simbolo plano="iniciado" /><strong>Tudo do Iniciado</strong><span>Transmissões exclusivas, trilhas, quiz e 4 livros por mês.</span></li>
+            <li><Simbolo plano="acervo" /><strong>Tudo do Acervo</strong><span>Todos os livros em PDF, com a sua página sempre salva.</span></li>
           </ul>
+          <p className={s.economia}><strong>Economize R$&nbsp;12,08 por mês</strong>Separados, os dois planos custam R$&nbsp;39,98.</p>
           <Acoes plano="adepto" conta={conta} />
         </article>
         <article className={s.plano}>
@@ -142,10 +137,9 @@ export default async function MembrosPage({ searchParams }: { searchParams: { er
           <p className={s.lema}>Para quem quer só a biblioteca.</p>
           <div className={s.preco}><span>R$</span>19,99<small>/mês</small></div>
           <ul className={s.itens}>
-            <li>Acervo completo de livros em PDF</li>
-            <li>Leitor no navegador, com progresso salvo</li>
-            <li>Grimório digital</li>
-            <li>Transmissões de leitura livre</li>
+            <li><strong>Todos os livros em PDF</strong><span>Hermetismo, alquimia, cabala e tarot, sem limite por mês.</span></li>
+            <li><strong>Leitura no navegador</strong><span>Abra e leia na hora, sem baixar nada.</span></li>
+            <li><strong>Sua página fica salva</strong><span>Pare no computador e continue no celular.</span></li>
           </ul>
           <Acoes plano="acervo" conta={conta} />
         </article>
@@ -158,7 +152,7 @@ export default async function MembrosPage({ searchParams }: { searchParams: { er
 
       {conta.ativos.length === 0 && (
         <div className={s.gratis}>
-          <p><strong>Quer só conhecer?</strong> O plano Profano é gratuito: transmissões de leitura livre, perfil com XP e 1 livro por mês.</p>
+          <p><strong>Quer só conhecer?</strong> O plano Profano é gratuito: transmissões de leitura livre, XP, ranking, badges e 1 livro por mês.</p>
           <Link href={conta.logado ? '/perfil' : '/login?tab=register'} className={s.botao}>
             {conta.logado ? 'Ir para o meu perfil' : 'Criar conta grátis'}
           </Link>
@@ -180,7 +174,7 @@ export default async function MembrosPage({ searchParams }: { searchParams: { er
         <div className={s.listas}>
           {vitrine.exclusivas.length > 0 && (
             <div>
-              <h3>{vitrine.totalExclusivas} transmissões exclusivas</h3>
+              <h3>Transmissões exclusivas</h3>
               <p className={s.mono}>Adepto e Iniciado</p>
               <ul>
                 {vitrine.exclusivas.map((t: any) => (

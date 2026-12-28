@@ -26,15 +26,23 @@
 .preco { display: flex; align-items: baseline; gap: 6px; margin-top: 18px; padding-bottom: 22px; border-bottom: 1px solid var(--linha); font-family: var(--font-display); font-size: 72px; line-height: .9; color: var(--cream); }
 .preco span { font-size: 26px; }
 .preco small { font-family: var(--font-mono); font-size: 14px; color: var(--muted); }
-.itens { list-style: none; margin: 20px 0 32px; }
-.itens li { position: relative; padding: 6px 0 6px 24px; font-size: 16px; line-height: 1.45; color: #d8d0c2; }
-.itens li::before { content: ''; position: absolute; left: 2px; top: 14px; width: 7px; height: 7px; border: 1px solid #8d8272; transform: rotate(45deg); }
 .adepto { position: relative; z-index: 1; margin: -1px; border: 1px solid var(--gold); background: #17130b; }
 .adepto .simbolo { stroke: var(--gold); }
 .adepto .preco { border-color: #4a3508; }
-.adepto .itens li { color: var(--cream); }
-.adepto .itens li::before { background: var(--gold); border-color: var(--gold); }
 .selo { position: absolute; right: 34px; top: 46px; font-family: var(--font-mono); font-size: 13px; line-height: 1.2; color: var(--gold); }
+.itens { list-style: none; margin: 12px 0 30px; }
+.itens li { padding: 13px 0; }
+.itens strong { display: block; font-family: var(--font-display); font-weight: 400; font-size: 27px; line-height: 1.05; letter-spacing: .015em; color: var(--cream); text-wrap: balance; }
+.itens li > span { display: block; margin-top: 5px; font-size: 16px; line-height: 1.42; color: var(--muted); text-wrap: pretty; }
+.soma { list-style: none; margin: 25px 0 0; }
+.soma li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0 18px; }
+.soma li + li { position: relative; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--gold-dim); }
+.soma li + li::before { content: '+'; position: absolute; left: 0; top: -13px; width: 34px; text-align: center; background: #17130b; font: 24px/24px var(--font-mono); color: var(--gold); }
+.soma svg.simbolo { width: 34px; height: 34px; margin: 2px 0 0; fill: none; stroke: var(--gold); stroke-width: 1.3; }
+.soma strong { font-family: var(--font-display); font-weight: 400; font-size: 32px; line-height: 1; letter-spacing: .015em; color: var(--cream); }
+.soma span { grid-column: 2; margin-top: 6px; font-size: 16px; line-height: 1.42; color: #d8d0c2; text-wrap: pretty; }
+.economia { margin: 26px 0 30px; padding: 16px 18px; background: #241b09; font-size: 16px; line-height: 1.42; color: #d8d0c2; }
+.economia strong { display: block; margin-bottom: 3px; font-family: var(--font-display); font-weight: 400; font-size: 27px; line-height: 1.05; letter-spacing: .015em; color: #e3ae22; }
 .acoes { display: grid; gap: 4px; margin-top: auto; }
 .botao { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 50px; padding: 8px 16px; border: 1px solid #6d675f; background: none; color: inherit; font-family: var(--font-mono); font-size: 14px; line-height: 1.25; text-align: center; cursor: pointer; transition: transform 140ms cubic-bezier(.23, 1, .32, 1), background-color 160ms ease, border-color 160ms ease; }
 button.botao:active, a.botao:active { transform: scale(.98); }

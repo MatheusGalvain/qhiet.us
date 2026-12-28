@@ -171,10 +171,9 @@ export default async function HomePage() {
               <div className={s.preco}>R$ 19,99<small>/mês</small></div>
               <ul>
                 <li>Transmissões exclusivas</li>
-                <li>Quiz de Hermes e XP</li>
-                <li>4 livros mensais</li>
-                <li>Trilhas de iniciação</li>
-                <li>Grimório digital</li>
+                <li>Trilhas de iniciação, com Grimório</li>
+                <li>4 livros por mês</li>
+                <li>Quiz de Hermes, com XP extra</li>
               </ul>
               <Link href="/membros" className={s.botao}>Começar como Iniciado</Link>
             </div>
@@ -183,10 +182,9 @@ export default async function HomePage() {
               <div className={s.preco}>R$ 27,90<small>/mês</small></div>
               <ul>
                 <li>Tudo do Iniciado</li>
-                <li>Acervo completo de livros PDF</li>
-                <li>Progresso de leitura salvo</li>
-                <li>Suporte prioritário</li>
-                <li>Badges no perfil</li>
+                <li>Todos os livros do acervo em PDF</li>
+                <li>Leitura no navegador, com a página salva</li>
+                <li>R$ 12,08 a menos que Iniciado e Acervo separados</li>
               </ul>
               <Link href="/membros?upgrade=adepto" className={`${s.botao} ${s.botaoOuro}`}>Ascender a Adepto</Link>
             </div>
