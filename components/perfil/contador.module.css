@@ -3,4 +3,3 @@
 .antes { visibility: hidden; animation: aparece 0s 2s forwards; }
 @keyframes aparece { to { visibility: visible; } }
 .leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (prefers-reduced-motion: reduce) { .antes { visibility: visible; animation: none; } }

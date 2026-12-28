@@ -30,10 +30,10 @@ export default function TabuaRevelada({ slug }: { slug: string }) {
   const assinante = useConta()?.exclusivas ?? false
   const raiz = useRef<HTMLElement>(null)
 
-  // Sem JavaScript ou com movimento reduzido, a seção continua sendo uma leitura normal.
+  // Os efeitos rodam para todos, mesmo com as animações do sistema desligadas. Sem JavaScript, a seção continua sendo uma leitura normal.
   useEffect(() => {
     const el = raiz.current
-    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!el) return
     const palco = el.firstElementChild as HTMLElement
     const imagem = el.querySelector<HTMLElement>(`.${s.tabuaImagem}`)!
     const sombra = el.querySelector<HTMLElement>(`.${s.tabuaSombra}`)!

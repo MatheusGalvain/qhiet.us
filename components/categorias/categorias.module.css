@@ -129,7 +129,3 @@
   .figura img, .figura > svg { position: static; width: 96px; height: 120px; }
   .figura div { padding: 0; background: none; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .faixaImagem img, .botao, .chamada span, .migalha span { transition: none; }
-  .faixa:hover .faixaImagem img, .proxima:hover .chamada span, .migalha:hover span { transform: none; }
-}

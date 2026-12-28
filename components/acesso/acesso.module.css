@@ -62,4 +62,3 @@
   .lado { align-items: flex-start; padding: 28px var(--px) 48px; }
   .caixa h1 { font-size: 44px; }
 }
-@media (prefers-reduced-motion: reduce) { .cena img { animation: none; } .botao { transition: none; } }

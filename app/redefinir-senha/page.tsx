@@ -67,8 +67,8 @@ export default function RedefinirSenhaPage() {
           <p className={s.intro}>Escolha uma senha que você ainda não usou aqui.</p>
           {erro && <Aviso>{erro}</Aviso>}
           <form className={s.form} onSubmit={salvar}>
-            <Campo label="Nova senha" name="password" type="password" required minLength={8} autoComplete="new-password" ajuda="Pelo menos 8 caracteres." />
-            <Campo label="Repita a nova senha" name="confirm" type="password" required minLength={8} autoComplete="new-password" />
+            <Campo label="Nova senha" name="password" type="password" required minLength={8} autoComplete="new-password" placeholder="Crie uma senha nova" ajuda="Pelo menos 8 caracteres." />
+            <Campo label="Repita a nova senha" name="confirm" type="password" required minLength={8} autoComplete="new-password" placeholder="Digite a mesma senha" />
             <button type="submit" className={s.botao} disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar nova senha'}</button>
           </form>
         </>

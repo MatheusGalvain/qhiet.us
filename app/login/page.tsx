@@ -177,7 +177,7 @@ function LoginContent() {
         <form key="criar" className={s.form} onSubmit={criar}>
           <Campo label="Nome" name="name" type="text" required autoComplete="name" placeholder="Como quer ser chamado" />
           {campoEmail}
-          <Campo label="Senha" name="password" type="password" required minLength={8} autoComplete="new-password" ajuda="Pelo menos 8 caracteres." />
+          <Campo label="Senha" name="password" type="password" required minLength={8} autoComplete="new-password" placeholder="Crie uma senha" ajuda="Pelo menos 8 caracteres." />
           <button type="submit" className={s.botao} disabled={enviando}>{enviando ? 'Criando conta…' : 'Criar conta'}</button>
         </form>
         <p className={s.legal}>
@@ -199,7 +199,7 @@ function LoginContent() {
       {aviso}
       <form key="entrar" className={s.form} onSubmit={entrar}>
         {campoEmail}
-        <Campo label="Senha" name="password" type="password" required autoComplete="current-password" />
+        <Campo label="Senha" name="password" type="password" required autoComplete="current-password" placeholder="Sua senha" />
         <button type="button" className={`${s.link} ${s.esqueci}`} onClick={() => ir('recuperar')}>Esqueci a senha</button>
         <button type="submit" className={s.botao} disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
       </form>

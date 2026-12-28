@@ -113,4 +113,3 @@ button.botao:active, a.botao:active { transform: scale(.98); }
   .comparar { margin-top: 56px; }
   .final { margin-top: 64px; padding-block: 44px; }
 }
-@media (prefers-reduced-motion: reduce) { .botao { transition: none; } }

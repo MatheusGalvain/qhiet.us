@@ -63,7 +63,6 @@ body {
 /* Fio no topo quando uma página demora a abrir */
 .fio { position: fixed; z-index: 10000; top: 0; left: 0; right: 0; height: 2px; background: var(--gold); transform-origin: 0 50%; animation: fio 8s cubic-bezier(.1, .7, .2, 1) both; }
 @keyframes fio { from { transform: scaleX(0); } to { transform: scaleX(.94); } }
-@media (prefers-reduced-motion: reduce) { .esqueleto { animation: none; } .fio { animation-duration: .01s; } }
 
 .noise-overlay {
   /* Textura pronta. O filtro calculado com mix-blend-mode refazia a tela toda a cada quadro da rolagem. */
@@ -898,7 +897,6 @@ html[data-conta] .mobile-drawer-actions > a { visibility: hidden; }
   box-shadow: 0 0 0 5px rgba(233,237,239,.10), 0 0 16px 3px rgba(233,237,239,.4);
   animation: pulseIce 2.4s ease-in-out infinite;
 }
-@media (prefers-reduced-motion: reduce) { .rank-now { animation: none; } }
 /* Botão premium dourado dentro do perfil/trilhas */
 .profile-layout .btn-primary {
   background: linear-gradient(135deg, #d7b65a 0%, #9c7b45 100%);

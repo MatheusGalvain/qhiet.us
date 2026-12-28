@@ -177,9 +177,3 @@
   .gravura { width: 270px; height: 270px; }
   .caixa { padding: 24px 0 0; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .labImagem img, .desenha .gravura * { animation: none; stroke-dasharray: none; }
-  .capa img, .gravura, .card, .botao, .ponto::before { transition: none; }
-  .balao { transform: none; transition: opacity 170ms; }
-  .card:hover .capa img, .card:hover .gravura { transform: none; }
-}

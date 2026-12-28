@@ -10,11 +10,6 @@ export default function Contador({ valor, duracao }: { valor: number; duracao: n
   const ultimo = useRef(0)
 
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      ultimo.current = valor
-      setMostrado(valor)
-      return
-    }
     const de = ultimo.current
     let quadro = 0
     let inicio = 0

@@ -93,7 +93,3 @@
   .filtros { margin-inline: calc(var(--px) * -1); border-inline: 0; }
   .busca, .pagina .ordem { padding-inline: 14px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .obra img, .gravura svg { transition: none; }
-  .lamina:hover .obra img, .lamina:hover .gravura svg { transform: none; }
-}

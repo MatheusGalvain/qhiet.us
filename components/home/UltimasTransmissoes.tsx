@@ -34,7 +34,7 @@ export default function UltimasTransmissoes({ categorias, todas, porCategoria, t
   // As gravuras em linha se desenham uma vez, quando a seção entra na tela.
   useEffect(() => {
     const el = grade.current
-    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!el) return
     if (el.getBoundingClientRect().top < window.innerHeight) return
     setTraco('espera')
     const io = new IntersectionObserver(([e]) => {
