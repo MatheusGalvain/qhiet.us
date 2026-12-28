@@ -7,7 +7,7 @@ const LARGURAS = [384, 640, 960, 1280] // as mesmas de next.config.js
 const EXTERNA = '/api/img?'
 
 /** Versões da imagem por largura; o navegador baixa só a que cabe na tela. */
-function fontes(src: string): { src: string; srcSet?: string } {
+function fontes(src: string, grande: boolean): { src: string; srcSet?: string } {
   const locais = IMAGENS_LOCAIS[src]
   if (locais) {
     const base = src.replace('/assets/', '/assets/leve/').replace(/\.\w+$/, '')
@@ -15,7 +15,7 @@ function fontes(src: string): { src: string; srcSet?: string } {
   }
   if (src.startsWith(EXTERNA) && process.env.NODE_ENV === 'production') {
     const url = (w: number) => `/_next/image?url=${encodeURIComponent(src)}&w=${w}&q=72`
-    return { src: url(960), srcSet: LARGURAS.map(w => `${url(w)} ${w}w`).join(', ') }
+    return { src: url(960), srcSet: (grande ? [...LARGURAS, 1920] : LARGURAS).map(w => `${url(w)} ${w}w`).join(', ') }
   }
   return { src: original(src) }
 }
@@ -30,9 +30,11 @@ interface Props extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'srcSe
   sizes?: string
   /** Só para a imagem que aparece assim que a página abre. */
   prioridade?: boolean
+  /** Para banners de fora a fora: inclui a versão de 1920 px. */
+  grande?: boolean
 }
 
-export default function Imagem({ src, alt, sizes = '100vw', prioridade = false, ...resto }: Props) {
+export default function Imagem({ src, alt, sizes = '100vw', prioridade = false, grande = false, ...resto }: Props) {
   const ref = useRef<HTMLImageElement>(null)
   const [falhou, setFalhou] = useState('')
 
@@ -42,7 +44,7 @@ export default function Imagem({ src, alt, sizes = '100vw', prioridade = false, 
     if (img?.complete && img.naturalWidth === 0 && img.currentSrc) setFalhou(src)
   }, [src])
 
-  const f = falhou === src ? { src: original(src) } : fontes(src)
+  const f = falhou === src ? { src: original(src) } : fontes(src, grande)
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img

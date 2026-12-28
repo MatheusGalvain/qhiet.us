@@ -57,10 +57,12 @@ button.botao:active, a.botao:active { transform: scale(.98); }
 .gratis .botao { width: auto; }
 
 /* ── O que você destrava ── */
-.acervo { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 24px 56px; align-items: center; margin-top: 36px; }
-.acervo h3, .listas h3 { font-size: 34px; line-height: 1.02; }
+.acervo { position: relative; isolation: isolate; display: flex; align-items: center; min-height: clamp(320px, 27vw, 500px); margin-top: 32px; overflow: hidden; }
+.acervo > div { max-width: 390px; }
+.listas h3 { font-size: 34px; line-height: 1.02; }
+.acervo h3 { font-size: 46px; line-height: .98; }
 .acervo p, .listas p { margin-top: 10px; color: var(--muted); }
-.banner { width: 100%; height: auto; }
+.banner { --some: linear-gradient(90deg, transparent 10%, rgba(0, 0, 0, .02) 15%, rgba(0, 0, 0, .08) 20%, rgba(0, 0, 0, .2) 26%, rgba(0, 0, 0, .4) 32%, rgba(0, 0, 0, .64) 38%, rgba(0, 0, 0, .84) 44%, rgba(0, 0, 0, .96) 50%, #000 56%); position: absolute; z-index: -1; right: -.8%; top: 0; width: 68%; height: 100%; object-fit: cover; object-position: 50% 40%; -webkit-mask-image: var(--some); mask-image: var(--some); }
 .listas { display: grid; grid-template-columns: 1fr 1fr; gap: 40px 56px; margin-top: 56px; }
 .listas ul { list-style: none; margin-top: 18px; }
 .listas li { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; padding: 12px 0; border-top: 1px solid var(--linha); }
@@ -109,7 +111,7 @@ button.botao:active, a.botao:active { transform: scale(.98); }
   .plano.adepto { order: -1; border: 1px solid var(--gold); }
   .lema { min-height: 0; }
   .selo { right: 22px; top: 38px; }
-  .acervo, .listas, .duvidas, .final { grid-template-columns: 1fr; }
+  .listas, .duvidas, .final { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
   .secao { padding-top: 56px; }
@@ -118,6 +120,8 @@ button.botao:active, a.botao:active { transform: scale(.98); }
   .topoImagem img { object-position: 62% 30%; }
   .topoTexto { padding: 0 var(--px) 12px; }
   .gratis .botao { width: 100%; }
+  .acervo { min-height: 0; padding-top: 220px; }
+  .banner { inset: 0 0 auto; width: 100%; height: 270px; -webkit-mask-image: linear-gradient(#000 50%, transparent); mask-image: linear-gradient(#000 50%, transparent); }
   .comparar { margin-top: 56px; }
   .final { margin-top: 64px; padding-block: 44px; }
 }

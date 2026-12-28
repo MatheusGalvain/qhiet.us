@@ -7,6 +7,7 @@ import { PLAN_META, resolvePlans } from '@/lib/plans'
 import { getActivePixPasses, PIX_PASS_DAYS } from '@/lib/pix'
 import { hasLiveSubscription } from '@/lib/stripe/client'
 import Imagem from '@/components/ui/Imagem'
+import { leve } from '@/lib/imagem'
 import type { Plan } from '@/types'
 import s from '@/components/membros/membros.module.css'
 
@@ -16,6 +17,9 @@ export const metadata: Metadata = {
   title: 'Membros',
   description: 'Conheça os planos do QHIETHUS: Adepto, Iniciado, Acervo e o acesso gratuito.',
 }
+
+// Troia em chamas, atribuído a Daniel van Heil (domínio público, Wikimedia Commons)
+const CIDADE_EM_CHAMAS = leve('https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Daniel_van_Heil_%28Attr.%29_-_Troy_burning.jpg/1920px-Daniel_van_Heil_%28Attr.%29_-_Troy_burning.jpg')
 
 type PlanoPago = 'iniciado' | 'adepto' | 'acervo'
 
@@ -168,7 +172,7 @@ export default async function MembrosPage({ searchParams }: { searchParams: { er
             <p>Obras de hermetismo, alquimia, cabala e tarot para ler no navegador, continuando de onde você parou.</p>
             <p className={s.mono}>Adepto e Acervo</p>
           </div>
-          <Imagem className={s.banner} sizes="(max-width: 1000px) 100vw, 60vw" src="/assets/acervo.png" alt="Acervo: cidade antiga em chamas à beira d’água" />
+          <Imagem grande className={s.banner} sizes="(max-width: 640px) 100vw, 74vw" src={CIDADE_EM_CHAMAS} alt="Pintura de uma cidade antiga em chamas à beira de um rio, com pontes e barcos" />
         </div>
 
         <div className={s.listas}>

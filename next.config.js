@@ -52,7 +52,7 @@ const nextConfig = {
   // Sem remotePatterns, ninguém usa o otimizador para baixar endereços de fora.
   images: {
     formats: ['image/webp'],
-    deviceSizes: [640, 960, 1280], // as mesmas de components/ui/Imagem.tsx
+    deviceSizes: [640, 960, 1280, 1920], // as mesmas de components/ui/Imagem.tsx
     imageSizes: [384],
     minimumCacheTTL: 60 * 60 * 24 * 31,
     remotePatterns: [],
