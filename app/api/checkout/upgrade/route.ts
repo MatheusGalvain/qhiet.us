@@ -11,6 +11,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { stripe } from '@/lib/stripe/client'
+import { desfazerTroca } from '@/lib/stripe/troca'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 
 const PRICE_MAP: Record<string, string | undefined> = {
@@ -77,6 +78,8 @@ export async function POST(request: NextRequest) {
     // proration_behavior: 'always_invoice' → Stripe gera uma fatura imediata
     // com o valor proporcional (diferença × dias restantes ÷ dias do ciclo).
     // A fatura é cobrada automaticamente no cartão salvo do cliente.
+    // Uma troca agendada desfaria este upgrade na próxima cobrança
+    await desfazerTroca(subscription)
     const currentItemId = subscription.items.data[0]?.id
     await stripe.subscriptions.update(subscriptionId, {
       items: [{ id: currentItemId, price: priceId }],

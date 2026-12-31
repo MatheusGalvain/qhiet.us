@@ -38,6 +38,9 @@ export async function createCheckoutSession({
     mode: 'subscription',
     customer_email: userEmail,
     line_items: [{ price: priceId, quantity: 1 }],
+    custom_text: {
+      submit: { message: '7 dias para decidir: se não for para você, devolvemos o valor integral. Cancele quando quiser.' },
+    },
     metadata: { userId, plan },
     success_url: successUrl,
     cancel_url: cancelUrl,
@@ -86,7 +89,7 @@ export async function createPixCheckoutSession({
     }],
     payment_method_options: { pix: { expires_after_seconds: 3600 } },
     custom_text: {
-      submit: { message: `Pagamento único: ${days} dias de acesso, sem renovação automática.` },
+      submit: { message: `Pagamento único: ${days} dias de acesso, sem renovação automática. 7 dias para decidir, com devolução integral.` },
     },
     metadata,
     payment_intent_data: { metadata },

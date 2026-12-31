@@ -56,6 +56,17 @@ button.botao:active, a.botao:active { transform: scale(.98); }
 .gratis strong { color: var(--cream); font-weight: 600; }
 .gratis .botao { width: auto; }
 
+.certo { border-color: var(--gold); background: #17130b; }
+
+/* Confirmação para descer do Adepto */
+.troca { width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 0; overflow-y: auto; border: 1px solid var(--gold-dim); background: #0f0d0b; color: var(--cream); }
+.troca::backdrop { background: rgba(0, 0, 0, .78); }
+.troca > div { padding: 30px 28px 28px; }
+.troca h3 { font-size: 40px; line-height: 1; }
+.troca ul { display: grid; gap: 14px; margin: 20px 0 26px; list-style: none; font-family: var(--font-body-article); font-size: 17px; line-height: 1.45; color: var(--muted); }
+.troca strong { color: var(--cream); font-weight: 600; }
+.troca form { margin-bottom: 10px; }
+
 /* Logado e a conta ainda chegando: não mostra botões de compra que podem não valer para a pessoa */
 :global(html[data-conta]) .acoes[data-espera] { visibility: hidden; }
 :global(html[data-conta]) .gratis[data-espera], :global(html[data-conta]) .final[data-espera] { display: none; }

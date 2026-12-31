@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { stripe } from '@/lib/stripe/client'
+import { desfazerTroca } from '@/lib/stripe/troca'
 import { PRICE_TO_PLAN, addPlan, resolvePlans } from '@/lib/plans'
 import type { Plan } from '@/lib/plans'
 import { createServiceClient } from '@/lib/supabase/server'
@@ -149,6 +150,11 @@ export async function POST(request: NextRequest) {
       const precoAntigo = (event.data.previous_attributes as any)?.items?.data?.[0]?.price?.id
       const planoAntigo = precoAntigo && precoAntigo !== priceId ? PRICE_TO_PLAN[precoAntigo] : undefined
       await mergePlanForCustomer(supabase, customerId, newPlan, planoAntigo !== newPlan ? planoAntigo : undefined)
+
+      // A troca agendada acabou de acontecer: solta a agenda, que já não serve e atrapalharia o próximo upgrade
+      if (precoAntigo && precoAntigo !== priceId && subscription.schedule) {
+        await desfazerTroca(subscription).catch(err => console.error('[webhook] soltar agenda:', err?.message))
+      }
       break
     }
 

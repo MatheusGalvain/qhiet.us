@@ -326,7 +326,7 @@ export default async function TrilhasPage() {
                             {trail.description.slice(0, 130)}{trail.description.length > 130 ? '…' : ''}
                           </p>
                         )}
-                        <Link href="/assinar" style={{ display: 'inline-block', marginTop: 14, fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--gold-cl)', textDecoration: 'none' }}>
+                        <Link href="/membros" style={{ display: 'inline-block', marginTop: 14, fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: 2, textTransform: 'uppercase', color: 'var(--gold-cl)', textDecoration: 'none' }}>
                           Ver planos →
                         </Link>
                       </div>
@@ -356,7 +356,7 @@ export default async function TrilhasPage() {
                   <p style={{ fontFamily: 'var(--font-body)', fontSize: 15, color: 'var(--muted)', lineHeight: 1.7, maxWidth: 460, margin: '0 auto 26px' }}>
                     Desbloqueie todas as trilhas, o Grimório e o arquivo completo de Transmissões.
                   </p>
-                  <Link href="/assinar" className="btn-primary">
+                  <Link href="/membros" className="btn-primary">
                     Ver planos →
                   </Link>
                 </div>

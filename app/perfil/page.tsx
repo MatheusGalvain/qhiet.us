@@ -420,6 +420,7 @@ export default async function PerfilPage({
             admin={Boolean(profile.is_admin)}
             plano={profile.is_subscriber && profile.plan !== 'profano' ? profile.plan ?? null : null}
             planoPix={pixPass ? pixPass.plan : null}
+            noCartao={Boolean(profile.stripe_subscription_id || profile.stripe_customer_id)}
           />
         </section>
 

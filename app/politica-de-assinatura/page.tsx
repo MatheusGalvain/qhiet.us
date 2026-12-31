@@ -69,7 +69,12 @@ const SECOES: Secao[] = [
   },
   {
     id: 'trocar', titulo: 'Trocar de plano',
-    corpo: <p>Ao subir de plano no cartão, você paga só a diferença proporcional aos dias que faltam no mês. A partir da cobrança seguinte, vale o preço do novo plano.</p>,
+    corpo: (
+      <>
+        <p>Ao subir de plano no cartão, você paga só a diferença proporcional aos dias que faltam no mês. A partir da cobrança seguinte, vale o preço do novo plano.</p>
+        <p>Do Adepto para o Iniciado ou o Acervo, a troca vale a partir da próxima cobrança. Até lá você continua com o Adepto, e pode desistir da troca em <Link href="/membros">Planos</Link>.</p>
+      </>
+    ),
   },
   {
     id: 'preco', titulo: 'Se o preço mudar',

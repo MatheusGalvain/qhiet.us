@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import type { Plan } from '@/lib/plans'
 import BillingPortalButton from './BillingPortalButton'
 import CampoConta from './CampoConta'
@@ -21,6 +22,8 @@ interface Props {
   plano: Plan | null
   /** Plano pago com Pix, renovado à mão. */
   planoPix: string | null
+  /** Tem assinatura no cartão. Sem ela e sem Pix, o plano foi liberado sem cobrança. */
+  noCartao: boolean
 }
 
 const PLANO: Record<string, { nome: string; inclui: string }> = {
@@ -29,7 +32,7 @@ const PLANO: Record<string, { nome: string; inclui: string }> = {
   acervo: { nome: 'Acervo', inclui: 'Biblioteca Oculta, com as obras do acervo.' },
 }
 
-export default function Conta({ nome, nick, nickMudouEm, email, admin, plano, planoPix }: Props) {
+export default function Conta({ nome, nick, nickMudouEm, email, admin, plano, planoPix, noCartao }: Props) {
   const libera = nickMudouEm ? new Date(nickMudouEm).getTime() + DIAS_NICK * DIA : 0
   const liberaEm = libera > Date.now()
     ? new Date(libera).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' })
@@ -37,11 +40,11 @@ export default function Conta({ nome, nick, nickMudouEm, email, admin, plano, pl
 
   return (
     <div className={s.painel}>
-      {plano && !admin && (
+      {plano && (
         <LinhaConta
           titulo="Assinatura"
           valor={`Plano ${PLANO[plano]?.nome ?? plano}`}
-          nota={PLANO[plano]?.inclui}
+          nota={planoPix || noCartao ? PLANO[plano]?.inclui : 'Liberado sem cobrança, então não há assinatura para trocar ou cancelar.'}
           acao={
             <>
               {planoPix ? (
@@ -50,8 +53,11 @@ export default function Conta({ nome, nick, nickMudouEm, email, admin, plano, pl
                   <input type="hidden" name="method" value="pix" />
                   <button type="submit" className={`${s.botao} ${s.principal}`}>Renovar com Pix</button>
                 </form>
-              ) : <BillingPortalButton />}
-              {!planoPix && (plano === 'iniciado' || plano === 'acervo') && <UpgradeButton fromPlan={plano} />}
+              ) : noCartao && <BillingPortalButton />}
+              {!planoPix && noCartao && (plano === 'iniciado' || plano === 'acervo') && <UpgradeButton fromPlan={plano} />}
+              {!planoPix && (plano === 'adepto' || !noCartao) && (
+                <Link href="/membros" className={s.botao}>{noCartao ? 'Trocar de plano' : 'Ver planos'}</Link>
+              )}
             </>
           }
         />
